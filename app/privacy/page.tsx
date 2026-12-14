@@ -24,11 +24,12 @@ export default function PrivacyPage() {
       <ul className="grid list-disc gap-3 pl-5">
         <li>
           <strong>Richiesta di demo:</strong> nome, email, azienda, ruolo, numero
-          di dipendenti e dimensione del team, per ricontattarti. Li gestiamo con
+          di dipendenti, dimensione del team e, se li indichi, telefono e
+          motivo della richiesta, per ricontattarti. Li gestiamo con
           HubSpot.
         </li>
         <li>
-          <strong>Uso dell&apos;app:</strong> email, nome, azienda, data
+          <strong>Uso dell&apos;app:</strong> email, nome, azienda, settore, data
           dell&apos;ultimo accesso e avanzamento nell&apos;app, anche questi in
           HubSpot.
         </li>

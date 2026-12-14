@@ -95,7 +95,7 @@ Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AH
 | scenarios | id, department_id, nome, modifiche (jsonb), created_by, created_at |
 | scenario_results | id, scenario_id, indicatori (jsonb), calcolato_il |
 | reports | id, organization_id, titolo, contenuto (jsonb, fotografia immutabile del confronto), share_token (null = non condiviso), created_at |
-| richieste_demo | id, nome, email, azienda, ruolo, numero_dipendenti, team_supporto, privacy_accettata_il, stato dell'invio a HubSpot, created_at; solo il server la legge e la scrive |
+| richieste_demo | id, nome, email, azienda, ruolo, numero_dipendenti, team_supporto, telefono, esigenza, privacy_accettata_il, stato dell'invio a HubSpot, created_at; solo il server la legge e la scrive |
 | crm_contatti | user_id, ultimo_accesso, stato della sincronizzazione con HubSpot, hubspot_deal_id; solo il server la legge e la scrive |
 | subscriptions | id, organization_id, stripe_customer_id, stripe_subscription_id, piano, stato, fine_prova |
 
@@ -207,6 +207,7 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – Landing sul prodotto.** La pagina iniziale presenta il supporto clienti con la promessa della sezione 1; i testi sulla mappatura dei processi come servizio sono stati tolti.
 - **2026-12-14 – Registrazione.** `signup` e la trattativa "Prova attiva" scattano quando l'utente crea l'azienda; alla conferma dell'email nasce solo il contatto. Chi aveva prenotato una demo continua con la stessa trattativa.
 - **2026-12-14 – HubSpot.** Prima si salva nel database, poi si invia dopo la risposta; ciò che fallisce si ritenta alla visita o alla richiesta seguente. Le fasi si cercano per nome. `opstwin_scenari_creati` è il numero di scenari salvati al momento della sincronizzazione. Serve la chiave segreta di Supabase, solo sul server.
+- **2026-12-14 – Una trattativa per persona.** Chi ha già una trattativa in "Demo prenotata" o "Prova attiva" non ne apre un'altra: la richiesta di demo diventa una nota nella descrizione. Il form demo chiede anche telefono ed esigenza, facoltativi; il settore va sul contatto.
 - **2026-12-14 – PostHog solo dal server.** Nessuno script né cookie nel browser. Si inviano id utente ed email, mai nomi, aziende o dati del team. Con i dati di esempio partono sia `demo_data_loaded` sia `onboarding_completed` (`dati_demo: true`).
 
 ---

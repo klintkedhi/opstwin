@@ -51,7 +51,16 @@ export async function prenotaDemo(
 
   const { nome, email, azienda, ruolo, numero_dipendenti, team_supporto } =
     parsed.data;
-  const dati = { nome, email, azienda, ruolo, numero_dipendenti, team_supporto };
+  const dati = {
+    nome,
+    email,
+    azienda,
+    ruolo,
+    numero_dipendenti,
+    team_supporto,
+    telefono: parsed.data.telefono || null,
+    esigenza: parsed.data.esigenza || null,
+  };
   const { count, error: erroreConteggio } = await db
     .from("richieste_demo")
     .select("id", { count: "exact", head: true })

@@ -29,6 +29,14 @@ export const richiestaDemoSchema = z.object({
   ),
   numero_dipendenti: intero(1_000_000),
   team_supporto: intero(100_000),
+  telefono: z
+    .string()
+    .trim()
+    .regex(
+      /^(\+?[\d\s./()-]{6,30})?$/,
+      "Inserisci un numero di telefono valido, o lascia vuoto.",
+    ),
+  esigenza: z.string().trim().max(1000, "Massimo 1.000 caratteri."),
   privacy: z.literal("on", "Per inviare la richiesta accetta l'informativa sulla privacy."),
 });
 export type CampoDemo = keyof z.input<typeof richiestaDemoSchema>;

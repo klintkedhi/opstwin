@@ -1,14 +1,16 @@
 import "server-only";
 
+import { formatoData } from "@/lib/formato";
 import {
+  annotaTrattativa,
   associaAzienda,
   creaTrattativa,
   HubspotError,
   hubspotConfigurato,
-  inDemoPrenotata,
   salvaContatto,
   spostaInProva,
   trovaOCreaAzienda,
+  trovaTrattativaAperta,
 } from "@/lib/hubspot";
 import { sonoPersoneDemo } from "@/lib/onboarding/demo";
 import { dominioAziendale, etichettaRuolo, leadScore } from "@/lib/scoring";
@@ -77,6 +79,7 @@ async function inviaRichiesta(db: AdminClient, id: string) {
       nome: r.nome,
       azienda: r.azienda,
       ruolo: etichettaRuolo(r.ruolo),
+      telefono: r.telefono ?? undefined,
       leadScore: leadScore({
         email: r.email,
         numeroDipendenti: r.numero_dipendenti,
@@ -86,17 +89,22 @@ async function inviaRichiesta(db: AdminClient, id: string) {
     });
     await associaAzienda(contatto, azienda);
 
-    // Chi ripete la richiesta prima della demo non apre una seconda trattativa.
-    const precedente = await trattativaDemo(db, r.email);
+    // Una sola trattativa per persona: chi sta già provando l'app, o ripete la
+    // richiesta, aggiunge una nota a quella aperta.
+    const nota = `Ha chiesto una demo il ${formatoData(r.created_at)}.${
+      r.esigenza ? ` Vorrebbe risolvere: ${r.esigenza}` : ""
+    }`;
+    const aperta = await trovaTrattativaAperta(contatto);
+    if (aperta) await annotaTrattativa(aperta, nota);
     const trattativa =
-      precedente && (await inDemoPrenotata(precedente))
-        ? precedente
-        : await creaTrattativa({
-            nome: `${r.azienda} – OpsTwin`,
-            fase: "demo",
-            contatto,
-            azienda,
-          });
+      aperta?.id ??
+      (await creaTrattativa({
+        nome: `${r.azienda} – OpsTwin`,
+        fase: "demo",
+        descrizione: nota,
+        contatto,
+        azienda,
+      }));
     const { error } = await db
       .from("richieste_demo")
       .update({
@@ -118,23 +126,6 @@ async function inviaRichiesta(db: AdminClient, id: string) {
       .eq("id", id);
     throw error;
   }
-}
-
-/** Trattativa dell'ultima richiesta di demo già inviata con questa email. */
-async function trattativaDemo(
-  db: AdminClient,
-  email: string,
-): Promise<string | null> {
-  const { data, error } = await db
-    .from("richieste_demo")
-    .select("hubspot_deal_id")
-    .eq("email", email)
-    .not("hubspot_deal_id", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  if (error) throw error;
-  return data?.hubspot_deal_id ?? null;
 }
 
 /** Invia le richieste di demo in attesa, comprese quelle fallite in passato. */
@@ -163,7 +154,7 @@ async function caricaUtente(db: AdminClient, userId: string) {
       db
         .from("profiles")
         .select(
-          `nome, organization:organizations(nome, numero_dipendenti,
+          `nome, organization:organizations(nome, settore, numero_dipendenti,
              departments(onboarding_completato_il, members(nome), scenarios(count)))`,
         )
         .eq("id", userId)
@@ -208,6 +199,7 @@ async function inviaUtente(
     email,
     nome: profilo?.nome,
     azienda: organizzazione?.nome,
+    settore: organizzazione?.settore ?? undefined,
     leadScore: leadScore({
       email,
       numeroDipendenti,
@@ -231,19 +223,16 @@ async function inviaUtente(
   if (stato.hubspot_deal_id) return;
 
   // Chi aveva prenotato una demo prosegue con la stessa trattativa.
-  const daDemo = await trattativaDemo(db, email);
-  let trattativa: string;
-  if (daDemo && (await inDemoPrenotata(daDemo))) {
-    await spostaInProva(daDemo);
-    trattativa = daDemo;
-  } else {
-    trattativa = await creaTrattativa({
+  const aperta = await trovaTrattativaAperta(contatto);
+  if (aperta?.fase === "demo") await spostaInProva(aperta.id);
+  const trattativa =
+    aperta?.id ??
+    (await creaTrattativa({
       nome: `${organizzazione.nome} – OpsTwin`,
       fase: "prova",
       contatto,
       azienda,
-    });
-  }
+    }));
   const { error: erroreStato } = await db
     .from("crm_contatti")
     .update({ hubspot_deal_id: trattativa })

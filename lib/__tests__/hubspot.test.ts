@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  annotaTrattativa,
   creaTrattativa,
-  inDemoPrenotata,
   salvaContatto,
   trovaOCreaAzienda,
+  trovaTrattativaAperta,
 } from "@/lib/hubspot";
 
 type Finta = [stato: number, corpo?: unknown];
@@ -145,12 +146,46 @@ describe("trattative", () => {
     ).rejects.toThrow('In HubSpot manca la fase "Demo prenotata"');
   });
 
-  it("riconosce una trattativa ferma in demo, avanzata o eliminata", async () => {
-    rispondi([200, { id: "3", properties: { dealstage: "11" } }], [200, PIPELINE]);
-    expect(await inDemoPrenotata("3")).toBe(true);
-    rispondi([200, { id: "3", properties: { dealstage: "99" } }], [200, PIPELINE]);
-    expect(await inDemoPrenotata("3")).toBe(false);
-    rispondi([404]);
-    expect(await inDemoPrenotata("3")).toBe(false);
+  const conTrattative = (...fasi: string[]): Finta[] => [
+    [
+      200,
+      { associations: { deals: { results: fasi.map((_, i) => ({ id: `t${i}` })) } } },
+    ],
+    [200, PIPELINE],
+    [
+      200,
+      {
+        results: fasi.map((dealstage, i) => ({
+          id: `t${i}`,
+          properties: { dealstage, description: null },
+        })),
+      },
+    ],
+  ];
+
+  it("preferisce la prova alla demo e ignora le altre fasi", async () => {
+    rispondi(...conTrattative("99", "11", "22"));
+    expect(await trovaTrattativaAperta("7")).toEqual({
+      id: "t2",
+      fase: "prova",
+      descrizione: "",
+    });
+    rispondi(...conTrattative("99", "11"));
+    expect(await trovaTrattativaAperta("7")).toMatchObject({ id: "t1", fase: "demo" });
+    rispondi(...conTrattative("99"));
+    expect(await trovaTrattativaAperta("7")).toBeNull();
+    rispondi([200, {}]);
+    expect(await trovaTrattativaAperta("7")).toBeNull();
+  });
+
+  it("aggiunge la nota senza cancellare la descrizione, una volta sola", async () => {
+    const aperta = { id: "3", fase: "prova", descrizione: "Scritto a mano" } as const;
+    rispondi([200, { id: "3" }]);
+    await annotaTrattativa(aperta, "Nota");
+    expect(chiamate[0].corpo).toEqual({
+      properties: { description: "Scritto a mano\n\nNota" },
+    });
+    await annotaTrattativa({ ...aperta, descrizione: "Nota" }, "Nota");
+    expect(chiamate).toHaveLength(1);
   });
 });

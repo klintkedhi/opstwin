@@ -21,6 +21,12 @@ const TESTI: {
   { name: "email", label: "Email aziendale", type: "email", autoComplete: "email" },
   { name: "azienda", label: "Azienda", autoComplete: "organization" },
 ];
+const TELEFONO: (typeof TESTI)[number] = {
+  name: "telefono",
+  label: "Telefono (facoltativo)",
+  type: "tel",
+  autoComplete: "tel",
+};
 const NUMERI: typeof TESTI = [
   { name: "numero_dipendenti", label: "Numero di dipendenti", inputMode: "numeric" },
   { name: "team_supporto", label: "Persone nel team di supporto", inputMode: "numeric" },
@@ -109,6 +115,20 @@ export function FormDemo() {
         {errore("ruolo")}
       </div>
       <div className="grid gap-5 sm:grid-cols-2">{NUMERI.map(input)}</div>
+      {input(TELEFONO)}
+      <div className="grid gap-2">
+        <label htmlFor="demo-esigenza" className="text-sm text-neutral-300">
+          Che cosa vorresti risolvere? (facoltativo)
+        </label>
+        <textarea
+          {...attributi("esigenza")}
+          rows={3}
+          maxLength={1000}
+          defaultValue={state.valori?.esigenza}
+          className={`${CAMPO} h-auto py-3`}
+        />
+        {errore("esigenza")}
+      </div>
 
       <div aria-hidden className="absolute -left-[9999px]">
         <label>

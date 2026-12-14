@@ -9,6 +9,8 @@ const VALIDA = {
   ruolo: "coo",
   numero_dipendenti: "40",
   team_supporto: "5",
+  telefono: "",
+  esigenza: "",
   privacy: "on",
 };
 
@@ -22,7 +24,16 @@ describe("richiestaDemoSchema", () => {
     });
   });
 
+  it.each(["+39 02 1234567", "333.1234567", "(02) 123-456"])(
+    "accetta il telefono %s",
+    (telefono) =>
+      expect(richiestaDemoSchema.safeParse({ ...VALIDA, telefono }).success).toBe(true),
+  );
+
   it.each([
+    ["telefono", "chiamami"],
+    ["telefono", "123"],
+    ["esigenza", "x".repeat(1001)],
     ["nome", "  "],
     ["email", "anna"],
     ["azienda", ""],

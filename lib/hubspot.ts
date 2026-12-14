@@ -72,6 +72,8 @@ export type DatiContatto = {
   nome?: string;
   azienda?: string;
   ruolo?: string;
+  telefono?: string;
+  settore?: string;
   leadScore: number;
   /** Solo per chi usa l'app. */
   uso?: {
@@ -90,6 +92,9 @@ export async function salvaContatto(dati: DatiContatto): Promise<string> {
     lastname: cognome.join(" "),
     company: dati.azienda,
     jobtitle: dati.ruolo,
+    phone: dati.telefono,
+    // Testo libero: sull'azienda HubSpot accetta solo le voci di un suo elenco.
+    industry: dati.settore,
     opstwin_lead_score: String(dati.leadScore),
     opstwin_onboarding_completato: dati.uso && String(dati.uso.onboardingCompletato),
     opstwin_scenari_creati: dati.uso && String(dati.uso.scenariCreati),
@@ -170,15 +175,22 @@ export async function associaAzienda(contatto: string, azienda: string) {
 
 type Pipeline = { id: string; stages: { id: string; label: string }[] };
 
-/**
- * HubSpot assegna da solo gli id delle fasi: si cercano per etichetta, così
- * non c'è nessun codice da copiare.
- */
-async function trovaFase(fase: Fase): Promise<{ pipeline: string; id: string }> {
+async function caricaPipeline(): Promise<Pipeline[]> {
   const { results } = await chiama<{ results: Pipeline[] }>(
     "GET",
     "/crm/v3/pipelines/deals",
   );
+  return results;
+}
+
+/**
+ * HubSpot assegna da solo gli id delle fasi: si cercano per etichetta, così
+ * non c'è nessun codice da copiare.
+ */
+function trovaFase(
+  results: Pipeline[],
+  fase: Fase,
+): { pipeline: string; id: string } {
   const etichetta = FASI[fase].toLowerCase();
   for (const pipeline of results) {
     const trovata = pipeline.stages.find(
@@ -197,21 +209,28 @@ const TRATTATIVA_AZIENDA = 341;
 export async function creaTrattativa({
   nome,
   fase,
+  descrizione,
   contatto,
   azienda,
 }: {
   nome: string;
   fase: Fase;
+  descrizione?: string;
   contatto: string;
   azienda: string;
 }): Promise<string> {
-  const { pipeline, id } = await trovaFase(fase);
+  const { pipeline, id } = trovaFase(await caricaPipeline(), fase);
   const collega = (a: string, tipo: number) => ({
     to: { id: a },
     types: [{ associationCategory: HUBSPOT_DEFINED, associationTypeId: tipo }],
   });
   const creata = await chiama<Oggetto>("POST", "/crm/v3/objects/deals", {
-    properties: { dealname: nome, pipeline, dealstage: id },
+    properties: senzaVuoti({
+      dealname: nome,
+      pipeline,
+      dealstage: id,
+      description: descrizione,
+    }),
     associations: [
       collega(contatto, TRATTATIVA_CONTATTO),
       collega(azienda, TRATTATIVA_AZIENDA),
@@ -220,22 +239,56 @@ export async function creaTrattativa({
   return creata.id;
 }
 
-/** true se la trattativa esiste ancora ed è ferma in "Demo prenotata". */
-export async function inDemoPrenotata(trattativa: string): Promise<boolean> {
-  try {
-    const { properties } = await chiama<Oggetto>(
-      "GET",
-      `/crm/v3/objects/deals/${trattativa}?properties=dealstage`,
-    );
-    return properties.dealstage === (await trovaFase("demo")).id;
-  } catch (error) {
-    if (error instanceof HubspotError && error.stato === 404) return false;
-    throw error;
+export type TrattativaAperta = { id: string; fase: Fase; descrizione: string };
+
+/**
+ * Trattativa del contatto ferma in "Prova attiva" o, se non c'è, in "Demo
+ * prenotata". Quelle portate avanti a mano o chiuse non contano.
+ */
+export async function trovaTrattativaAperta(
+  contatto: string,
+): Promise<TrattativaAperta | null> {
+  const { associations } = await chiama<{
+    associations?: { deals?: { results: { id: string }[] } };
+  }>("GET", `/crm/v3/objects/contacts/${contatto}?associations=deals`);
+  const ids = [...new Set(associations?.deals?.results.map(({ id }) => id))];
+  if (ids.length === 0) return null;
+
+  const [pipeline, { results }] = await Promise.all([
+    caricaPipeline(),
+    chiama<{ results: Oggetto[] }>("POST", "/crm/v3/objects/deals/batch/read", {
+      properties: ["dealstage", "description"],
+      inputs: ids.slice(0, 100).map((id) => ({ id })),
+    }),
+  ]);
+  for (const fase of ["prova", "demo"] as const) {
+    const stage = trovaFase(pipeline, fase).id;
+    const trovata = results.find((t) => t.properties.dealstage === stage);
+    if (trovata) {
+      return {
+        id: trovata.id,
+        fase,
+        descrizione: trovata.properties.description ?? "",
+      };
+    }
   }
+  return null;
+}
+
+/** Aggiunge una nota in fondo alla descrizione, senza toccare il resto. */
+export async function annotaTrattativa(
+  { id, descrizione }: TrattativaAperta,
+  nota: string,
+) {
+  // Già scritta da un tentativo interrotto a metà.
+  if (descrizione.includes(nota)) return;
+  await chiama("PATCH", `/crm/v3/objects/deals/${id}`, {
+    properties: { description: descrizione ? `${descrizione}\n\n${nota}` : nota },
+  });
 }
 
 export async function spostaInProva(trattativa: string) {
-  const { pipeline, id } = await trovaFase("prova");
+  const { pipeline, id } = trovaFase(await caricaPipeline(), "prova");
   await chiama("PATCH", `/crm/v3/objects/deals/${trattativa}`, {
     properties: { pipeline, dealstage: id },
   });

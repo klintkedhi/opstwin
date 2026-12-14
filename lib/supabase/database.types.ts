@@ -135,14 +135,14 @@ isOneToOne: false
                   ]
                 },"richieste_demo": {
                   Row: {
-                    "azienda": string,"created_at": string,"email": string,"hubspot_deal_id": string | null,"id": string,"in_corso_dal": string | null,"inviata_il": string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"tentativi": number,"ultimo_errore": string | null
+                    "azienda": string,"created_at": string,"email": string,"esigenza": string | null,"hubspot_deal_id": string | null,"id": string,"in_corso_dal": string | null,"inviata_il": string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"telefono": string | null,"tentativi": number,"ultimo_errore": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "azienda": string,"created_at"?: string,"email": string,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"tentativi"?: number,"ultimo_errore"?: string | null
+                    "azienda": string,"created_at"?: string,"email": string,"esigenza"?: string | null,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"telefono"?: string | null,"tentativi"?: number,"ultimo_errore"?: string | null
                   }
                   Update: {
-                    "azienda"?: string,"created_at"?: string,"email"?: string,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome"?: string,"numero_dipendenti"?: number,"privacy_accettata_il"?: string,"ruolo"?: string,"team_supporto"?: number,"tentativi"?: number,"ultimo_errore"?: string | null
+                    "azienda"?: string,"created_at"?: string,"email"?: string,"esigenza"?: string | null,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome"?: string,"numero_dipendenti"?: number,"privacy_accettata_il"?: string,"ruolo"?: string,"team_supporto"?: number,"telefono"?: string | null,"tentativi"?: number,"ultimo_errore"?: string | null
                   }
                   Relationships: [
                     
