@@ -17,7 +17,7 @@ export async function getSession() {
     .maybeSingle();
   if (error) throw error;
 
-  return { email: data.claims.email, profile };
+  return { id: data.claims.sub, email: data.claims.email, profile };
 }
 
 /** Da usare nelle pagine riservate a chi ha già un'organizzazione. */
@@ -25,5 +25,5 @@ export async function requireProfile() {
   const session = await getSession();
   if (!session) redirect("/login");
   if (!session.profile) redirect("/organizzazione/nuova");
-  return { email: session.email, profile: session.profile };
+  return { ...session, profile: session.profile };
 }

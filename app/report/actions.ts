@@ -3,6 +3,7 @@
 import { z } from "zod";
 
 import type { Esito } from "@/app/scenari/actions";
+import { traccia } from "@/lib/analytics";
 import { compareScenarios } from "@/lib/engine";
 import { requireTeam } from "@/lib/onboarding/dati";
 import { eliminaReport, impostaCondivisione, scriviReport } from "@/lib/report/dati";
@@ -70,9 +71,9 @@ export async function condividi(id: string): Promise<Esito<string>> {
   if (!idSchema.safeParse(id).success) return NON_TROVATO;
   return esegui(async () => {
     const token = crypto.randomUUID();
-    return (await impostaCondivisione(id, token))
-      ? { ok: true, dati: token }
-      : NON_TROVATO;
+    if (!(await impostaCondivisione(id, token))) return NON_TROVATO;
+    traccia("report_shared");
+    return { ok: true, dati: token };
   });
 }
 

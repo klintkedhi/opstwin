@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { cookieOptions, supabaseKey, supabaseUrl } from "./env";
 
-const PERCORSI_PUBBLICI = ["/", "/login", "/auth/confirm"];
+const PERCORSI_PUBBLICI = ["/", "/privacy", "/login", "/auth/confirm"];
 /** Report condivisi: /r/[token] si legge senza accesso. */
 const REPORT_CONDIVISO = /^\/r\/[^/]+$/;
 

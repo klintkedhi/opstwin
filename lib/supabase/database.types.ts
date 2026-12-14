@@ -5,7 +5,21 @@ export type Database = {
   
   "public": {
           Tables: {
-            "departments": {
+            "crm_contatti": {
+                  Row: {
+                    "hubspot_deal_id": string | null,"in_corso_dal": string | null,"richiesto_il": string,"sincronizzato_il": string | null,"ultimo_accesso": string,"ultimo_errore": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "hubspot_deal_id"?: string | null,"in_corso_dal"?: string | null,"richiesto_il": string,"sincronizzato_il"?: string | null,"ultimo_accesso": string,"ultimo_errore"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "hubspot_deal_id"?: string | null,"in_corso_dal"?: string | null,"richiesto_il"?: string,"sincronizzato_il"?: string | null,"ultimo_accesso"?: string,"ultimo_errore"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"departments": {
                   Row: {
                     "created_at": string,"giorni_copertura": (number)[],"id": string,"onboarding_completato_il": string | null,"ora_fine": string,"ora_inizio": string,"organization_id": string,"sla_target_hours": number,"sla_target_pct": number,"tipo": string
                   }
@@ -118,6 +132,20 @@ isOneToOne: false
       referencedRelation: "organizations"
       referencedColumns: ["id"]
     }
+                  ]
+                },"richieste_demo": {
+                  Row: {
+                    "azienda": string,"created_at": string,"email": string,"hubspot_deal_id": string | null,"id": string,"in_corso_dal": string | null,"inviata_il": string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"tentativi": number,"ultimo_errore": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "azienda": string,"created_at"?: string,"email": string,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome": string,"numero_dipendenti": number,"privacy_accettata_il": string,"ruolo": string,"team_supporto": number,"tentativi"?: number,"ultimo_errore"?: string | null
+                  }
+                  Update: {
+                    "azienda"?: string,"created_at"?: string,"email"?: string,"hubspot_deal_id"?: string | null,"id"?: string,"in_corso_dal"?: string | null,"inviata_il"?: string | null,"nome"?: string,"numero_dipendenti"?: number,"privacy_accettata_il"?: string,"ruolo"?: string,"team_supporto"?: number,"tentativi"?: number,"ultimo_errore"?: string | null
+                  }
+                  Relationships: [
+                    
                   ]
                 },"scenario_results": {
                   Row: {

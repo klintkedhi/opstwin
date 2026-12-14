@@ -1,7 +1,11 @@
 "use server";
 
+import { after } from "next/server";
 import type { z } from "zod";
 
+import { traccia } from "@/lib/analytics";
+import { requireProfile } from "@/lib/auth";
+import { sincronizzaUtente } from "@/lib/crm/sincronizza";
 import { salvaOnboarding, type PassiOnboarding } from "@/lib/onboarding/dati";
 import { creaDatiDemo } from "@/lib/onboarding/demo";
 import {
@@ -49,33 +53,66 @@ async function validaESalva<S extends z.ZodType>(
   return salva(passi(parsed.data));
 }
 
+/**
+ * Segnala il passo salvato (da 1). Se i passi 1-3 tornano "completato",
+ * l'onboarding era già concluso altrove e non si è salvato niente.
+ */
+function registraPasso(passo: 1 | 2 | 3, esito: Esito): Esito {
+  if (esito.ok && !esito.completato) {
+    traccia("onboarding_step_completed", { passo });
+  }
+  return esito;
+}
+
+async function registraCompletato(datiDemo: boolean) {
+  traccia("onboarding_completed", { dati_demo: datiDemo });
+  const { id } = await requireProfile();
+  after(() => sincronizzaUtente(id));
+}
+
 export async function salvaTeam(input: TeamDati): Promise<Esito> {
-  return validaESalva(teamSchema, input, (dati) => dati);
+  return registraPasso(1, await validaESalva(teamSchema, input, (dati) => dati));
 }
 
 export async function salvaCategorie(input: CategorieDati): Promise<Esito> {
-  return validaESalva(categorieSchema, input, (dati) => dati);
+  return registraPasso(
+    2,
+    await validaESalva(categorieSchema, input, (dati) => dati),
+  );
 }
 
 export async function salvaCopertura(input: CoperturaDati): Promise<Esito> {
-  return validaESalva(coperturaSchema, input, (copertura) => ({ copertura }));
+  return registraPasso(
+    3,
+    await validaESalva(coperturaSchema, input, (copertura) => ({ copertura })),
+  );
 }
 
 /** Ultimo passo: salva gli strumenti e chiude l'onboarding. */
 export async function salvaStrumenti(input: StrumentiDati): Promise<Esito> {
-  return validaESalva(strumentiSchema, input, (dati) => ({
+  const esito = await validaESalva(strumentiSchema, input, (dati) => ({
     ...dati,
     completa: true,
   }));
+  if (esito.ok) {
+    traccia("onboarding_step_completed", { passo: 4 });
+    await registraCompletato(false);
+  }
+  return esito;
 }
 
 export async function caricaDatiDemo(): Promise<Esito> {
   const { team, categorie, copertura, strumenti } = creaDatiDemo();
-  return salva({
+  const esito = await salva({
     ...team,
     ...categorie,
     ...strumenti,
     copertura,
     completa: true,
   });
+  if (esito.ok) {
+    traccia("demo_data_loaded");
+    await registraCompletato(true);
+  }
+  return esito;
 }

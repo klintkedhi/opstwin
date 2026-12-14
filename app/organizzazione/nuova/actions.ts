@@ -1,8 +1,11 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { z } from "zod";
 
+import { traccia } from "@/lib/analytics";
+import { sincronizzaUtente } from "@/lib/crm/sincronizza";
 import { createClient } from "@/lib/supabase/server";
 
 const schema = z.object({
@@ -68,5 +71,10 @@ export async function creaOrganizzazione(
     };
   }
 
+  // Qui la registrazione è completa, e succede una volta sola per utente.
+  if (!error) {
+    traccia("signup");
+    after(() => sincronizzaUtente(auth.claims.sub));
+  }
   redirect("/dashboard");
 }

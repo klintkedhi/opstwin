@@ -17,6 +17,7 @@ import { caricaScenari } from "@/lib/scenari/dati";
 
 import { CreaReport } from "./crea-report";
 import { ElencoReport } from "./elenco-report";
+import { RegistraConfronto } from "./registra-confronto";
 import { SceltaScenari } from "./scelta-scenari";
 
 export const metadata: Metadata = { title: "Confronto" };
@@ -70,6 +71,7 @@ export default async function ConfrontoPage({
 
         {confronto && (
           <section aria-label="Risultato del confronto" className="grid min-w-0 gap-8">
+            <RegistraConfronto key={ids.join()} numeroScenari={ids.length} />
             <EsitoConfronto confronto={confronto} />
             <FrasiConfronto confronto={confronto} />
             <TabellaConfronto confronto={confronto} />

@@ -95,6 +95,8 @@ Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AH
 | scenarios | id, department_id, nome, modifiche (jsonb), created_by, created_at |
 | scenario_results | id, scenario_id, indicatori (jsonb), calcolato_il |
 | reports | id, organization_id, titolo, contenuto (jsonb, fotografia immutabile del confronto), share_token (null = non condiviso), created_at |
+| richieste_demo | id, nome, email, azienda, ruolo, numero_dipendenti, team_supporto, privacy_accettata_il, stato dell'invio a HubSpot, created_at; solo il server la legge e la scrive |
+| crm_contatti | user_id, ultimo_accesso, stato della sincronizzazione con HubSpot, hubspot_deal_id; solo il server la legge e la scrive |
 | subscriptions | id, organization_id, stripe_customer_id, stripe_subscription_id, piano, stato, fine_prova |
 
 Row Level Security attiva su tutte le tabelle: ogni utente vede solo i dati della propria organizzazione. Unica eccezione: chi ha il link di un report condiviso ne legge la fotografia tramite la funzione `leggi_report(token)`.
@@ -107,7 +109,7 @@ Row Level Security attiva su tutte le tabelle: ogni utente vede solo i dati dell
 - **UI**: Tailwind CSS + shadcn/ui; grafici con Recharts; mappa processo con React Flow
 - **Database e login**: Supabase (Postgres, Auth, RLS)
 - **Pagamenti**: Stripe (modalità test finché non si vende davvero), Checkout + Customer Portal + webhook
-- **Product analytics**: PostHog o Mixpanel
+- **Product analytics**: PostHog, solo dal server
 - **Email transazionali**: Resend
 - **Hosting**: Vercel
 - **Test**: Vitest per il motore di calcolo
@@ -142,11 +144,11 @@ Questa parte è il cuore del progetto per i colloqui: dimostra di saper gestire 
 
 ### 8.1 Go-to-market e CRM
 - Landing page con prezzi e form → contatto in HubSpot CRM (free).
-- Lead scoring semplice (dimensione azienda, ruolo, visita alla pagina prezzi).
+- Lead scoring semplice (`lib/scoring.ts`): 20–200 dipendenti +30, team di supporto di almeno 3 persone +20, responsabile/manager/COO/CEO +30, email aziendale +20.
 - Pipeline: Lead → Demo prenotata → Prova attiva → Cliente → Rinnovo.
 
 ### 8.2 Automazioni (Make o Zapier)
-1. Nuova registrazione nell'app → crea/aggiorna contatto in HubSpot, fase "Prova attiva".
+1. Nuova registrazione nell'app → crea/aggiorna contatto in HubSpot, fase "Prova attiva". *Fatto nel codice, senza Make o Zapier (fase 6).*
 2. Webhook Stripe `subscription_started` → trattativa vinta in HubSpot + email di benvenuto.
 3. Nessuno scenario creato dopo 3 giorni → email di aiuto + task al customer success.
 4. Fine prova tra 3 giorni senza pagamento → email con offerta.
@@ -178,8 +180,8 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 | 3 | Wizard di onboarding + dati demo | Baseline visibile |
 | 4 | Dashboard baseline + scenari what if | Scenari creati e salvati |
 | 5 | Confronto scenari, report, export | Output da mostrare al cliente |
-| 6 | Stripe, prova 14 giorni, analytics | Prodotto vendibile in modalità test |
-| 7 | Landing, CRM, automazioni, dashboard metriche | Operations complete |
+| 6 | Landing, HubSpot CRM, analytics | Contatti raccolti e uso misurabile |
+| 7 | Stripe, prova 14 giorni, automazioni, dashboard metriche | Prodotto vendibile in modalità test, operations complete |
 | 8 | Mappa processo, import CSV, rifiniture | Versione da presentare |
 
 ---
@@ -200,6 +202,12 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – Colori dell'utilizzo.** Verde fino all'85%, arancione oltre l'85%, rosso dal 100% compreso, dove lo SLA non è più raggiungibile.
 - **2026-12-14 – Salvataggio degli scenari.** La funzione `salva_scenario` scrive insieme `scenarios` e `scenario_results`; gli indicatori li ricalcola il server e si conserva solo l'ultimo risultato. Gli scenari predefiniti si aprono compilati ma non salvati.
 - **2026-12-14 – Report.** Il report è una fotografia: non cambia se dopo si modificano gli scenari. L'export PDF usa la stampa del browser. Il link pubblico (`/r/[token]`) mostra nome dell'azienda, indicatori e costi totali, mai persone o costi individuali, e si può revocare.
+
+- **2026-12-14 – Fase 6 e 7 scambiate in parte.** Landing, HubSpot e analytics passano alla fase 6; Stripe e la prova di 14 giorni alla fase 7. Fino ad allora prezzi, limiti dei piani e durata della prova sono solo mostrati sul sito, non applicati.
+- **2026-12-14 – Landing sul prodotto.** La pagina iniziale presenta il supporto clienti con la promessa della sezione 1; i testi sulla mappatura dei processi come servizio sono stati tolti.
+- **2026-12-14 – Registrazione.** `signup` e la trattativa "Prova attiva" scattano quando l'utente crea l'azienda; alla conferma dell'email nasce solo il contatto. Chi aveva prenotato una demo continua con la stessa trattativa.
+- **2026-12-14 – HubSpot.** Prima si salva nel database, poi si invia dopo la risposta; ciò che fallisce si ritenta alla visita o alla richiesta seguente. Le fasi si cercano per nome. `opstwin_scenari_creati` è il numero di scenari salvati al momento della sincronizzazione. Serve la chiave segreta di Supabase, solo sul server.
+- **2026-12-14 – PostHog solo dal server.** Nessuno script né cookie nel browser. Si inviano id utente ed email, mai nomi, aziende o dati del team. Con i dati di esempio partono sia `demo_data_loaded` sia `onboarding_completed` (`dati_demo: true`).
 
 ---
 

@@ -3,6 +3,7 @@
 import { Check, Copy, Link2, Link2Off } from "lucide-react";
 import { useState, useTransition } from "react";
 
+import { registraEsportazione } from "@/app/analytics-actions";
 import { esegui } from "@/app/scenari/esegui";
 import { EsportaPdf } from "@/components/esporta-pdf";
 import { Button } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export function AzioniReport({
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap gap-2">
-        <EsportaPdf />
+        <EsportaPdf onEsporta={() => void registraEsportazione().catch(() => {})} />
         {token === null && (
           <Button
             type="button"

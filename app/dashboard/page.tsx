@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { after } from "next/server";
 
 import { AppHeader } from "@/components/app-header";
 import { GraficoCaricoCapacita, GraficoCategorie } from "@/components/grafici";
@@ -12,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { registraVisita } from "@/lib/crm/sincronizza";
 import {
   compareResults,
   distributeWorkload,
@@ -115,7 +117,8 @@ function Riquadro({
 }
 
 export default async function DashboardPage() {
-  const { email, profile, team } = await requireTeam();
+  const { id, email, profile, team } = await requireTeam();
+  after(() => registraVisita(id));
   const risultati = evaluateTeam(team);
   const distribuzione = distributeWorkload(team);
   const note = noteKpi(team, risultati);

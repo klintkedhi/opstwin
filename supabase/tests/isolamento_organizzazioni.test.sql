@@ -17,7 +17,7 @@ select is(
   0, 'RLS attiva su tutte le tabelle');
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  11, 'Tabella nuova? Aggiungila a questo test');
+  13, 'Tabella nuova? Aggiungila a questo test');
 
 create table public.tabella_futura (id int);
 create function public.funzione_futura() returns int language sql as 'select 1';
@@ -27,6 +27,12 @@ select ok(not has_function_privilege(r, 'public.funzione_futura()', 'execute'),
   'Le funzioni future nascono chiuse per ' || r) from unnest(array['anon', 'authenticated']) r;
 drop table public.tabella_futura;
 drop function public.funzione_futura();
+
+-- ------------------------------------------------- CRM: solo il server
+select ok(not has_table_privilege(r, 'public.' || t, p), r || ' non ha ' || p || ' su ' || t)
+from unnest(array['anon', 'authenticated']) r,
+  unnest(array['richieste_demo', 'crm_contatti']) t,
+  unnest(array['select', 'insert', 'update', 'delete']) p;
 
 -- ------------------------------------------------- Anna: una riga per tabella
 set local role authenticated;

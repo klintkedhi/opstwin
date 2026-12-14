@@ -9,13 +9,13 @@ export type Ipotesi = {
 
 export const OGGI: Ipotesi = { persone: 5, richieste: 2000, assistente: false };
 
-/** Team di esempio del sito, calcolato con lo stesso motore dell'app. */
-export function valutaEsempio({
+/** Team di esempio del sito, valutato con lo stesso motore dell'app. */
+export function teamEsempio({
   persone,
   richieste,
   assistente,
-}: Ipotesi): Results {
-  const team: Team = {
+}: Ipotesi): Team {
+  return {
     members: Array.from({ length: persone }, (_, i) => ({
       id: `p${i}`,
       nome: `Persona ${i + 1}`,
@@ -40,5 +40,8 @@ export function valutaEsempio({
     coverage: { giorniSettimana: 5, oreGiorno: 9 },
     sla: { ore: 4, percentuale: 80 },
   };
-  return evaluateTeam(team);
+}
+
+export function valutaEsempio(ipotesi: Ipotesi): Results {
+  return evaluateTeam(teamEsempio(ipotesi));
 }

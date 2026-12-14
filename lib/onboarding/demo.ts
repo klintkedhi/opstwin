@@ -5,6 +5,13 @@ import type {
   TeamDati,
 } from "./schema";
 
+const PERSONE = ["Giulia", "Marco", "Sara", "Luca", "Elena"];
+
+/** true se sono le persone dell'azienda di esempio. */
+export function sonoPersoneDemo(nomi: readonly string[]): boolean {
+  return nomi.length === PERSONE.length && PERSONE.every((n) => nomi.includes(n));
+}
+
 /** Azienda di esempio: 5 persone, 2.000 ticket al mese in 3 categorie. */
 export function creaDatiDemo(): {
   team: TeamDati;
@@ -12,7 +19,7 @@ export function creaDatiDemo(): {
   copertura: CoperturaDati;
   strumenti: StrumentiDati;
 } {
-  const persone = ["Giulia", "Marco", "Sara", "Luca", "Elena"].map((nome) => ({
+  const persone = PERSONE.map((nome) => ({
     id: crypto.randomUUID(),
     nome,
     costoMensile: 3000,

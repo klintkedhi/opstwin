@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 
+import { traccia } from "@/lib/analytics";
+import { sincronizzaUtente } from "@/lib/crm/sincronizza";
 import { requireTeam } from "@/lib/onboarding/dati";
 import {
   eliminaScenario,
@@ -54,7 +57,7 @@ export async function salvaScenario(input: {
   nome: string;
   modifiche: ModificaInput[];
 }): Promise<Esito<string>> {
-  const { team } = await requireTeam();
+  const { id: userId, team } = await requireTeam();
   const parsed = salvaSchema.safeParse(input);
   if (!parsed.success) return NON_VALIDI;
 
@@ -62,6 +65,10 @@ export async function salvaScenario(input: {
   if (!valido) return NON_VALIDI;
   return esegui(async () => {
     const id = await scriviScenario(parsed.data, risultati);
+    if (!parsed.data.id) {
+      traccia("scenario_created");
+      after(() => sincronizzaUtente(userId));
+    }
     revalidatePath("/scenari", "layout");
     return id;
   });
