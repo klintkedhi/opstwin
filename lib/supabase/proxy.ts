@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { cookieOptions, supabaseKey, supabaseUrl } from "./env";
 
-const PERCORSI_PUBBLICI = ["/login", "/auth/confirm"];
+const PERCORSI_PUBBLICI = ["/", "/login", "/auth/confirm"];
 
 /** Rinnova la sessione e manda al login chi non è autenticato. */
 export async function updateSession(request: NextRequest) {

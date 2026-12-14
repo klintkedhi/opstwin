@@ -13,7 +13,7 @@ export async function confermaAccesso(formData: FormData) {
       token_hash: tokenHash,
       type: "email",
     });
-    if (!error) redirect("/");
+    if (!error) redirect("/dashboard");
   }
 
   redirect("/auth/confirm?errore=1");

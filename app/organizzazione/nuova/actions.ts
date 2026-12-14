@@ -68,5 +68,5 @@ export async function creaOrganizzazione(
     };
   }
 
-  redirect("/");
+  redirect("/dashboard");
 }

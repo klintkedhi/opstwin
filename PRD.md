@@ -188,6 +188,7 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – Competenze nel passo 2 del wizard.** Si scelgono per categoria ("Chi la gestisce?"), perché nel passo 1 le categorie non esistono ancora.
 - **2026-12-14 – Stato dell'onboarding.** `departments.onboarding_completato_il` registra quando il wizard è concluso; ogni organizzazione ha un solo reparto per tipo.
 - **2026-12-14 – Conferma email obbligatoria.** In Supabase Auth "Confirm email" deve restare attivo, anche online: altrimenti chiunque può registrare l'email di un altro con una propria password e restare nel suo account.
+- **2026-12-14 – Pagina iniziale anticipata.** La presentazione del prodotto su `/` è stata realizzata prima della fase 7; prezzi, form e CRM restano nella fase 7. L'app parte da `/dashboard`.
 
 ---
 

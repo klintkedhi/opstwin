@@ -9,7 +9,7 @@ import { LoginForm } from "./login-form";
 export const metadata: Metadata = { title: "Accedi" };
 
 export default async function LoginPage() {
-  if (await getSession()) redirect("/");
+  if (await getSession()) redirect("/dashboard");
 
   return (
     <PaginaCentrata

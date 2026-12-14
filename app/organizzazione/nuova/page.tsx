@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Crea la tua azienda" };
 export default async function NuovaOrganizzazionePage() {
   const session = await getSession();
   if (!session) redirect("/login");
-  if (session.profile) redirect("/");
+  if (session.profile) redirect("/dashboard");
 
   return (
     <PaginaCentrata
