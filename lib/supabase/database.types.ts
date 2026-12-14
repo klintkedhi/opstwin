@@ -1,0 +1,341 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "public": {
+          Tables: {
+            "departments": {
+                  Row: {
+                    "created_at": string,"giorni_copertura": (number)[],"id": string,"onboarding_completato_il": string | null,"ora_fine": string,"ora_inizio": string,"organization_id": string,"sla_target_hours": number,"sla_target_pct": number,"tipo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"giorni_copertura"?: (number)[],"id"?: string,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"organization_id": string,"sla_target_hours"?: number,"sla_target_pct"?: number,"tipo"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"giorni_copertura"?: (number)[],"id"?: string,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"organization_id"?: string,"sla_target_hours"?: number,"sla_target_pct"?: number,"tipo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "departments_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"members": {
+                  Row: {
+                    "competenze": (string)[],"costo_mensile": number,"department_id": string,"id": string,"nome": string,"ore_settimanali": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "competenze"?: (string)[],"costo_mensile": number,"department_id": string,"id"?: string,"nome": string,"ore_settimanali": number
+                  }
+                  Update: {
+                    "competenze"?: (string)[],"costo_mensile"?: number,"department_id"?: string,"id"?: string,"nome"?: string,"ore_settimanali"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "members_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"organizations": {
+                  Row: {
+                    "created_at": string,"id": string,"nome": string,"numero_dipendenti": number | null,"settore": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"nome": string,"numero_dipendenti"?: number | null,"settore"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"nome"?: string,"numero_dipendenti"?: number | null,"settore"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"process_steps": {
+                  Row: {
+                    "department_id": string,"id": string,"nome": string,"ordine": number,"responsabile": string | null,"tempo_minuti": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "department_id": string,"id"?: string,"nome": string,"ordine": number,"responsabile"?: string | null,"tempo_minuti"?: number
+                  }
+                  Update: {
+                    "department_id"?: string,"id"?: string,"nome"?: string,"ordine"?: number,"responsabile"?: string | null,"tempo_minuti"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "process_steps_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "created_at": string,"id": string,"nome": string,"organization_id": string,"ruolo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id": string,"nome": string,"organization_id": string,"ruolo"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"nome"?: string,"organization_id"?: string,"ruolo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profiles_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"scenario_results": {
+                  Row: {
+                    "calcolato_il": string,"id": string,"indicatori": NonNullable<Json>,"scenario_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calcolato_il"?: string,"id"?: string,"indicatori": NonNullable<Json>,"scenario_id": string
+                  }
+                  Update: {
+                    "calcolato_il"?: string,"id"?: string,"indicatori"?: NonNullable<Json>,"scenario_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "scenario_results_scenario_id_fkey"
+      columns: ["scenario_id"]
+isOneToOne: false
+      referencedRelation: "scenarios"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"scenarios": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"department_id": string,"id": string,"modifiche": NonNullable<Json>,"nome": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"department_id": string,"id"?: string,"modifiche"?: NonNullable<Json>,"nome": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string,"id"?: string,"modifiche"?: NonNullable<Json>,"nome"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "scenarios_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "scenarios_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"subscriptions": {
+                  Row: {
+                    "fine_prova": string | null,"id": string,"organization_id": string,"piano": string | null,"stato": string | null,"stripe_customer_id": string | null,"stripe_subscription_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "fine_prova"?: string | null,"id"?: string,"organization_id": string,"piano"?: string | null,"stato"?: string | null,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null
+                  }
+                  Update: {
+                    "fine_prova"?: string | null,"id"?: string,"organization_id"?: string,"piano"?: string | null,"stato"?: string | null,"stripe_customer_id"?: string | null,"stripe_subscription_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "subscriptions_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: true
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"ticket_categories": {
+                  Row: {
+                    "aht_minuti": number,"department_id": string,"id": string,"nome": string,"volume_mensile": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aht_minuti": number,"department_id": string,"id"?: string,"nome": string,"volume_mensile": number
+                  }
+                  Update: {
+                    "aht_minuti"?: number,"department_id"?: string,"id"?: string,"nome"?: string,"volume_mensile"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "ticket_categories_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"tools": {
+                  Row: {
+                    "costo_mensile": number,"department_id": string,"effetti": NonNullable<Json>,"id": string,"nome": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "costo_mensile"?: number,"department_id": string,"effetti"?: NonNullable<Json>,"id"?: string,"nome": string
+                  }
+                  Update: {
+                    "costo_mensile"?: number,"department_id"?: string,"effetti"?: NonNullable<Json>,"id"?: string,"nome"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "tools_department_id_fkey"
+      columns: ["department_id"]
+isOneToOne: false
+      referencedRelation: "departments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "create_organization":
+{ Args: { "nome_organizzazione": string,"nome_utente": string,"numero_dipendenti"?: number,"settore"?: string }; Returns: string
+                           },
+"salva_onboarding":
+{ Args: { "categorie"?: Json,"completa"?: boolean,"copertura"?: Json,"persone"?: Json,"strumenti"?: Json }; Returns: boolean
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "public": {
+          Enums: {
+            
+          }
+        }
+} as const

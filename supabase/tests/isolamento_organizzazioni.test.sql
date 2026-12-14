@@ -1,0 +1,182 @@
+-- Due organizzazioni non devono poter vedere o modificare i dati altrui.
+-- Per ogni tabella: lettura, inserimento, modifica, cancellazione.
+begin;
+create extension if not exists pgtap with schema extensions;
+-- Le funzioni nascono chiuse (vedi migrazioni): qui servono anche ad anon.
+grant execute on all functions in schema extensions to anon, authenticated;
+select no_plan();
+
+insert into auth.users (id, email) values
+  ('00000000-0000-0000-0000-00000000000a', 'anna@example.com'),
+  ('00000000-0000-0000-0000-00000000000b', 'bruno@example.com');
+
+-- ------------------------------------------------- Schema
+select is(
+  (select count(*)::int from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity),
+  0, 'RLS attiva su tutte le tabelle');
+select is(
+  (select count(*)::int from pg_tables where schemaname = 'public'),
+  10, 'Tabella nuova? Aggiungila a questo test');
+
+create table public.tabella_futura (id int);
+create function public.funzione_futura() returns int language sql as 'select 1';
+select ok(not has_table_privilege(r, 'public.tabella_futura', 'select'),
+  'Le tabelle future nascono chiuse per ' || r) from unnest(array['anon', 'authenticated']) r;
+select ok(not has_function_privilege(r, 'public.funzione_futura()', 'execute'),
+  'Le funzioni future nascono chiuse per ' || r) from unnest(array['anon', 'authenticated']) r;
+drop table public.tabella_futura;
+drop function public.funzione_futura();
+
+-- ------------------------------------------------- Anna: una riga per tabella
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000a","role":"authenticated"}';
+
+select throws_ok('select salva_onboarding()', '42501', null, 'Senza organizzazione non si salva');
+select lives_ok($$ select create_organization('Anna', 'Alfa Srl', 'Servizi', 40) $$, 'Anna crea la sua organizzazione');
+select throws_ok($$ select create_organization('Anna', 'Alfa Due') $$, '23505', null, 'Una sola organizzazione per utente');
+select is((select count(*)::int from organizations), 1, 'Il secondo tentativo non lascia organizzazioni');
+select is((select ruolo from profiles), 'titolare', 'Chi crea l''organizzazione è titolare');
+
+select lives_ok($$ insert into departments (id, organization_id)
+  select '10000000-0000-0000-0000-00000000000a', id from organizations $$, 'Anna crea un reparto');
+select lives_ok($$ insert into ticket_categories (id, department_id, nome, volume_mensile, aht_minuti)
+  values ('20000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', 'Fatture', 500, 12) $$, 'Anna crea una categoria');
+select lives_ok($$ insert into members (id, department_id, nome, costo_mensile, ore_settimanali)
+  values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', 'Marta', 2500, 40) $$, 'Anna crea una persona');
+select lives_ok($$ insert into tools (id, department_id, nome)
+  values ('40000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', 'Chatbot') $$, 'Anna crea uno strumento');
+select lives_ok($$ insert into process_steps (department_id, ordine, nome)
+  values ('10000000-0000-0000-0000-00000000000a', 1, 'Smistamento') $$, 'Anna crea un passaggio');
+select lives_ok($$ insert into scenarios (department_id, nome)
+  values ('10000000-0000-0000-0000-00000000000a', 'Chatbot') $$, 'Anna crea uno scenario');
+select is((select created_by from scenarios), '00000000-0000-0000-0000-00000000000a'::uuid, 'created_by è l''utente corrente');
+select lives_ok($$ insert into scenario_results (scenario_id, indicatori) select id, '{}' from scenarios $$, 'Anna salva un risultato');
+
+select throws_ok($$ update profiles set organization_id = gen_random_uuid() $$, '42501', null, 'Il profilo non può cambiare organizzazione');
+select throws_ok($$ update profiles set ruolo = 'membro' $$, '42501', null, 'Il ruolo non è modificabile dall''utente');
+select throws_ok($$ insert into subscriptions (organization_id) select id from organizations $$, '42501', null, 'Gli abbonamenti sono in sola lettura');
+select throws_ok($$ update members set costo_mensile = 'NaN' $$, '23514', null, 'NaN non è un costo valido');
+
+reset role;
+insert into subscriptions (organization_id, piano) select id, 'pro' from organizations where nome = 'Alfa Srl';
+-- Fotografia dei dati di Anna, da confrontare alla fine.
+create temp table ids as
+  select (select id from organizations where nome = 'Alfa Srl') as org_anna,
+         (select s.id from scenarios s where s.department_id = '10000000-0000-0000-0000-00000000000a') as scenario_anna;
+grant select on ids to authenticated;
+create function pg_temp.dati_anna() returns text language sql as $$
+  select concat_ws('|',
+    (select o::text from public.organizations o where o.id = i.org_anna),
+    (select p::text from public.profiles p where p.organization_id = i.org_anna),
+    (select string_agg(d::text, ',') from public.departments d where d.organization_id = i.org_anna),
+    (select string_agg(x::text, ',') from public.ticket_categories x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
+    (select string_agg(x::text, ',') from public.members x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
+    (select string_agg(x::text, ',') from public.tools x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
+    (select string_agg(x::text, ',') from public.process_steps x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
+    (select string_agg(x::text, ',') from public.scenarios x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
+    (select string_agg(x::text, ',') from public.scenario_results x where x.scenario_id = i.scenario_anna),
+    (select x::text from public.subscriptions x where x.organization_id = i.org_anna))
+  from pg_temp.ids i;
+$$;
+create temp table prima as select pg_temp.dati_anna() as dati;
+
+-- ------------------------------------------------- Bruno senza organizzazione
+set local role authenticated;
+set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
+select is_empty(format('select * from %I', t), 'Senza organizzazione non si legge ' || t)
+from unnest(array['organizations', 'profiles', 'departments', 'ticket_categories', 'members',
+  'tools', 'process_steps', 'scenarios', 'scenario_results', 'subscriptions']) t;
+
+-- ------------------------------------------------- Bruno con organizzazione
+select lives_ok($$ select create_organization('Bruno', 'Beta Srl') $$, 'Bruno crea la sua organizzazione');
+
+-- Lettura
+select results_eq('select nome from organizations', array['Beta Srl'], 'Bruno vede solo la sua organizzazione');
+select results_eq('select nome from profiles', array['Bruno'], 'Bruno vede solo il suo profilo');
+select is_empty(format('select * from %I', t), 'Bruno non legge ' || t)
+from unnest(array['departments', 'ticket_categories', 'members', 'tools', 'process_steps',
+  'scenarios', 'scenario_results', 'subscriptions']) t;
+
+-- Un reparto e una persona di Bruno, per provare a spostarli.
+select lives_ok($$ insert into departments (id, organization_id)
+  select '10000000-0000-0000-0000-00000000000b', id from organizations $$, 'Bruno crea un reparto');
+select lives_ok($$ insert into members (id, department_id, nome, costo_mensile, ore_settimanali)
+  values ('30000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000b', 'Ugo', 1, 1) $$, 'Bruno crea una persona');
+
+-- Inserimento, upsert su id di Anna e spostamento di righe
+select throws_ok(q, '42501', null, 'Bruno non può: ' || q) from unnest(array[
+  $$insert into organizations (nome) values ('X')$$,
+  $$insert into profiles (id, organization_id, nome) select '00000000-0000-0000-0000-00000000000b', org_anna, 'X' from ids$$,
+  $$insert into departments (organization_id) select org_anna from ids$$,
+  $$insert into ticket_categories (department_id, nome, volume_mensile, aht_minuti) values ('10000000-0000-0000-0000-00000000000a', 'X', 1, 1)$$,
+  $$insert into members (department_id, nome, costo_mensile, ore_settimanali) values ('10000000-0000-0000-0000-00000000000a', 'X', 1, 1)$$,
+  $$insert into tools (department_id, nome) values ('10000000-0000-0000-0000-00000000000a', 'X')$$,
+  $$insert into process_steps (department_id, ordine, nome) values ('10000000-0000-0000-0000-00000000000a', 1, 'X')$$,
+  $$insert into scenarios (department_id, nome) values ('10000000-0000-0000-0000-00000000000a', 'X')$$,
+  $$insert into scenario_results (scenario_id, indicatori) select scenario_anna, '{}' from ids$$,
+  $$insert into subscriptions (organization_id) select org_anna from ids$$,
+  $$insert into members (id, department_id, nome, costo_mensile, ore_settimanali) values ('30000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000b', 'X', 1, 1) on conflict (id) do update set nome = 'X'$$,
+  $$select salva_onboarding(persone => '[{"id":"30000000-0000-0000-0000-00000000000a","nome":"X","costoMensile":1,"oreSettimanali":1}]')$$,
+  $$select salva_onboarding(categorie => '[{"id":"20000000-0000-0000-0000-00000000000a","nome":"X","volumeMensile":1,"ahtMinuti":1,"personeIds":[]}]')$$,
+  $$select salva_onboarding(strumenti => '[{"id":"40000000-0000-0000-0000-00000000000a","nome":"X","costoMensile":1,"effetti":[]}]')$$,
+  $$update departments set organization_id = (select org_anna from ids)$$,
+  $$update members set department_id = '10000000-0000-0000-0000-00000000000a'$$,
+  $$update profiles set organization_id = (select org_anna from ids)$$,
+  $$update scenario_results set indicatori = '{}'$$,
+  $$update subscriptions set piano = 'pro'$$,
+  $$delete from organizations$$,
+  $$delete from profiles$$,
+  $$delete from subscriptions$$
+]) q;
+
+-- Modifica e cancellazione: le righe di Anna non devono essere raggiunte.
+select is_empty(q, 'Nessuna riga di Anna per: ' || q) from unnest(array[
+  $$update organizations set nome = 'X' where nome <> 'Beta Srl' returning id$$,
+  $$update profiles set nome = 'X' where nome <> 'Bruno' returning id$$,
+  $$update departments set sla_target_hours = 1 where id = '10000000-0000-0000-0000-00000000000a' returning id$$,
+  $$update members set nome = 'X' where nome <> 'Ugo' returning id$$,
+  $$update ticket_categories set nome = 'X' returning id$$,
+  $$update tools set nome = 'X' returning id$$,
+  $$update process_steps set nome = 'X' returning id$$,
+  $$update scenarios set nome = 'X' returning id$$,
+  $$delete from scenario_results returning id$$,
+  $$delete from scenarios returning id$$,
+  $$delete from process_steps returning id$$,
+  $$delete from tools returning id$$,
+  $$delete from members where nome <> 'Ugo' returning id$$,
+  $$delete from ticket_categories returning id$$,
+  $$delete from departments where id = '10000000-0000-0000-0000-00000000000a' returning id$$
+]) q;
+
+-- ------------------------------------------------- salva_onboarding
+select is(salva_onboarding(
+  persone => '[{"id":"30000000-0000-0000-0000-0000000000c1","nome":"Ada","costoMensile":2000,"oreSettimanali":40}]'
+), false, 'Un passo salvato non conclude l''onboarding');
+select results_eq('select nome from members', array['Ada'], 'Le persone tolte dall''elenco vengono eliminate');
+select throws_ok($$ select salva_onboarding(completa => true) $$, '23514', null, 'Non si conclude senza categorie');
+select throws_ok($$ select salva_onboarding(completa => true, categorie =>
+  '[{"id":"20000000-0000-0000-0000-0000000000c1","nome":"Resi","volumeMensile":10,"ahtMinuti":5,"personeIds":[]}]') $$,
+  '23514', null, 'Non si conclude con una categoria senza persone');
+select is_empty('select * from ticket_categories', 'Un salvataggio fallito non lascia dati a metà');
+select is(salva_onboarding(completa => true, categorie =>
+  '[{"id":"20000000-0000-0000-0000-0000000000c1","nome":"Resi","volumeMensile":10,"ahtMinuti":5,"personeIds":["30000000-0000-0000-0000-0000000000c1"]}]'),
+  true, 'Con i dati completi l''onboarding si conclude');
+select is(salva_onboarding(persone => '[]'), true, 'Dopo la conclusione risponde che è già concluso');
+select results_eq('select nome from members', array['Ada'], 'Dopo la conclusione i dati non cambiano');
+
+-- ------------------------------------------------- Visitatore non autenticato
+set local role anon;
+set local request.jwt.claims = '{"role":"anon"}';
+select throws_ok(format('select * from %I', t), '42501', null, 'anon non legge ' || t)
+from unnest(array['organizations', 'profiles', 'departments', 'ticket_categories', 'members',
+  'tools', 'process_steps', 'scenarios', 'scenario_results', 'subscriptions']) t;
+select throws_ok($$ select create_organization('X', 'Y') $$, '42501', null, 'anon non crea organizzazioni');
+select throws_ok('select salva_onboarding()', '42501', null, 'anon non salva l''onboarding');
+
+-- ------------------------------------------------- I dati di Anna sono intatti
+reset role;
+select is(pg_temp.dati_anna(), (select dati from prima), 'I dati di Anna sono rimasti identici');
+
+select * from finish();
+rollback;
