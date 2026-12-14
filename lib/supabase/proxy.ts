@@ -4,6 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { cookieOptions, supabaseKey, supabaseUrl } from "./env";
 
 const PERCORSI_PUBBLICI = ["/", "/login", "/auth/confirm"];
+/** Report condivisi: /r/[token] si legge senza accesso. */
+const REPORT_CONDIVISO = /^\/r\/[^/]+$/;
 
 /** Rinnova la sessione e manda al login chi non è autenticato. */
 export async function updateSession(request: NextRequest) {
@@ -32,7 +34,10 @@ export async function updateSession(request: NextRequest) {
   // potrebbero essere disconnessi in modo casuale.
   const { data } = await supabase.auth.getClaims();
 
-  if (!data && !PERCORSI_PUBBLICI.includes(request.nextUrl.pathname)) {
+  const { pathname } = request.nextUrl;
+  const pubblico =
+    PERCORSI_PUBBLICI.includes(pathname) || REPORT_CONDIVISO.test(pathname);
+  if (!data && !pubblico) {
     const redirect = NextResponse.redirect(new URL("/login", request.url));
     response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
     return redirect;

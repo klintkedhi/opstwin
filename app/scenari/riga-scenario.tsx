@@ -12,8 +12,8 @@ import { Input } from "@/components/ui/input";
 import type { KpiComparison, KpiKey } from "@/lib/engine";
 import { KPI, testoValore } from "@/lib/indicatori";
 
-import { rinomina } from "./actions";
-import { EliminaScenario } from "./elimina-scenario";
+import { elimina, rinomina } from "./actions";
+import { EliminaConConferma } from "./elimina-con-conferma";
 import { esegui } from "./esegui";
 
 const IN_ELENCO: readonly KpiKey[] = [
@@ -100,8 +100,8 @@ export function RigaScenario({
               >
                 <Pencil /> Rinomina
               </Button>
-              <EliminaScenario
-                id={id}
+              <EliminaConConferma
+                elimina={() => elimina(id)}
                 nome={nome}
                 onEliminato={() => router.refresh()}
               />

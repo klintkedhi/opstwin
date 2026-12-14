@@ -29,7 +29,12 @@ import {
   formatoOre,
   formatoPercentuale,
 } from "@/lib/formato";
-import { frasePuntoCritico, KPI, testoValore } from "@/lib/indicatori";
+import {
+  frasePuntoCritico,
+  KPI,
+  senzaCostoTotale,
+  testoValore,
+} from "@/lib/indicatori";
 import { requireTeam } from "@/lib/onboarding/dati";
 
 export const metadata: Metadata = { title: "Situazione attuale" };
@@ -37,7 +42,7 @@ export const metadata: Metadata = { title: "Situazione attuale" };
 function noteKpi(
   team: Team,
   { costoTotale, servizio, statoUtilizzo }: Results,
-): Record<KpiKey, React.ReactNode> {
+): Partial<Record<KpiKey, React.ReactNode>> {
   const { ore, percentuale } = team.sla;
   const raggiunto = servizio.stato === "calcolato" && servizio.obiettivoRaggiunto;
   return {
@@ -134,7 +139,7 @@ export default async function DashboardPage() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {compareResults(risultati, risultati).map(({ chiave, baseline }) => (
+          {senzaCostoTotale(compareResults(risultati, risultati)).map(({ chiave, baseline }) => (
             <Card key={chiave}>
               <CardHeader>
                 <CardDescription>{KPI[chiave].nome}</CardDescription>

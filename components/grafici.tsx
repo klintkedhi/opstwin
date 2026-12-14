@@ -11,12 +11,17 @@ import {
   YAxis,
 } from "recharts";
 
-import { formatoIntero, formatoOre } from "@/lib/formato";
+import {
+  formatoEuro,
+  formatoIntero,
+  formatoOre,
+  formatoPercentuale,
+} from "@/lib/formato";
 
-type SerieOre = { chiave: string; nome: string; colore: string };
+type Serie = { chiave: string; nome: string; colore: string };
 
-const CARICO: SerieOre = { chiave: "carico", nome: "Carico", colore: "#257de0" };
-const CAPACITA: SerieOre = {
+const CARICO: Serie = { chiave: "carico", nome: "Carico", colore: "#257de0" };
+const CAPACITA: Serie = {
   chiave: "capacita",
   nome: "Capacità",
   colore: "#8c8c8c",
@@ -28,16 +33,28 @@ const INCHIOSTRO = "var(--muted-foreground)";
 const accorcia = (nome: string) =>
   nome.length > 18 ? `${nome.slice(0, 17)}…` : nome;
 
-/** Barre orizzontali in ore al mese, con una o due serie per riga. */
-function GraficoOre<T extends { id: string; nome: string }>({
+const UNITA = {
+  ore: { valore: formatoOre, asse: formatoIntero },
+  percentuale: {
+    valore: formatoPercentuale,
+    asse: (n: number) => `${formatoIntero(n)}%`,
+  },
+  euro: { valore: formatoEuro, asse: (n: number) => `${formatoIntero(n)} €` },
+} as const;
+
+/** Barre orizzontali, con una o due serie per riga. */
+function Barre<T extends { id: string; nome: string }>({
   dati,
   serie,
   descrizione,
+  unita = "ore",
 }: {
   dati: readonly T[];
-  serie: readonly SerieOre[];
+  serie: readonly Serie[];
   descrizione: string;
+  unita?: keyof typeof UNITA;
 }) {
+  const formato = UNITA[unita];
   const righe = dati.length * (serie.length * (SPESSORE + 2) + 18);
   const nomi = new Map(dati.map(({ id, nome }) => [id, nome]));
   const nomeDi = (id: unknown) => nomi.get(String(id)) ?? "";
@@ -49,13 +66,13 @@ function GraficoOre<T extends { id: string; nome: string }>({
         data={dati}
         layout="vertical"
         style={{ width: "100%", height: righe + (serie.length > 1 ? 72 : 40) }}
-        margin={{ top: 4, right: 56, bottom: 0, left: 0 }}
+        margin={{ top: 4, right: unita === "euro" ? 80 : 56, bottom: 0, left: 0 }}
         barGap={2}
       >
         <CartesianGrid horizontal={false} stroke="var(--border)" />
         <XAxis
           type="number"
-          tickFormatter={(n) => formatoIntero(Number(n))}
+          tickFormatter={(n) => formato.asse(Number(n))}
           tick={{ fill: INCHIOSTRO, fontSize: 12 }}
           axisLine={false}
           tickLine={false}
@@ -72,7 +89,7 @@ function GraficoOre<T extends { id: string; nome: string }>({
         />
         <Tooltip
           cursor={{ fill: "var(--muted)" }}
-          formatter={(valore) => `${formatoOre(Number(valore))} al mese`}
+          formatter={(valore) => formato.valore(Number(valore))}
           labelFormatter={nomeDi}
           itemStyle={{ color: "var(--foreground)" }}
           contentStyle={{
@@ -104,7 +121,7 @@ function GraficoOre<T extends { id: string; nome: string }>({
             <LabelList
               dataKey={chiave}
               position="right"
-              formatter={(valore) => formatoOre(Number(valore))}
+              formatter={(valore) => formato.valore(Number(valore))}
               fill="var(--foreground)"
               fontSize={12}
             />
@@ -121,7 +138,7 @@ export function GraficoCategorie({
   dati: readonly { id: string; nome: string; carico: number }[];
 }) {
   return (
-    <GraficoOre
+    <Barre
       dati={dati}
       serie={[CARICO]}
       descrizione="Ore di lavoro al mese per categoria di ticket"
@@ -142,6 +159,29 @@ export function GraficoCaricoCapacita({
   descrizione: string;
 }) {
   return (
-    <GraficoOre dati={dati} serie={[CARICO, CAPACITA]} descrizione={descrizione} />
+    <Barre dati={dati} serie={[CARICO, CAPACITA]} descrizione={descrizione} />
+  );
+}
+
+/** Un indicatore per ogni scenario; "oggi" è in grigio come riferimento. */
+export function GraficoConfronto({
+  dati,
+  nome,
+  unita,
+}: {
+  dati: readonly { id: string; nome: string; valore: number; oggi: boolean }[];
+  nome: string;
+  unita: "percentuale" | "euro";
+}) {
+  return (
+    <Barre
+      dati={dati.map((d) => ({
+        ...d,
+        fill: d.oggi ? CAPACITA.colore : CARICO.colore,
+      }))}
+      serie={[{ chiave: "valore", nome, colore: CARICO.colore }]}
+      descrizione={`${nome}: confronto tra oggi e gli scenari`}
+      unita={unita}
+    />
   );
 }

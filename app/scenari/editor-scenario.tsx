@@ -17,8 +17,8 @@ import {
 } from "@/lib/scenari/schema";
 import { valutaScenario } from "@/lib/scenari/valuta";
 
-import { salvaScenario } from "./actions";
-import { EliminaScenario } from "./elimina-scenario";
+import { elimina, salvaScenario } from "./actions";
+import { EliminaConConferma } from "./elimina-con-conferma";
 import { esegui } from "./esegui";
 import { CampiModifica, NUOVE_MODIFICHE } from "./modifiche";
 import { RisultatiScenario } from "./risultati";
@@ -168,8 +168,8 @@ export function EditorScenario({
               {inCorso ? "Salvataggio…" : "Salva scenario"}
             </Button>
             {id && (
-              <EliminaScenario
-                id={id}
+              <EliminaConConferma
+                elimina={() => elimina(id)}
                 nome={nomeIniziale}
                 onEliminato={() => router.replace("/scenari")}
               />

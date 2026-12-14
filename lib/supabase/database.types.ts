@@ -99,6 +99,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reports": {
+                  Row: {
+                    "contenuto": NonNullable<Json>,"created_at": string,"id": string,"organization_id": string,"share_token": string | null,"titolo": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "contenuto": NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo": string
+                  }
+                  Update: {
+                    "contenuto"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"scenario_results": {
                   Row: {
                     "calcolato_il": string,"id": string,"indicatori": NonNullable<Json>,"scenario_id": string
@@ -213,6 +233,11 @@ isOneToOne: false
           Functions: {
             "create_organization":
 { Args: { "nome_organizzazione": string,"nome_utente": string,"numero_dipendenti"?: number,"settore"?: string }; Returns: string
+                           },
+"leggi_report":
+{ Args: { "token": string }; Returns: {
+              "contenuto": Json,"created_at": string,"titolo": string
+            }[]
                            },
 "salva_onboarding":
 { Args: { "categorie"?: Json,"completa"?: boolean,"copertura"?: Json,"persone"?: Json,"strumenti"?: Json }; Returns: boolean

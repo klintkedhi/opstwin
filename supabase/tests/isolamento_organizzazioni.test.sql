@@ -17,7 +17,7 @@ select is(
   0, 'RLS attiva su tutte le tabelle');
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public'),
-  10, 'Tabella nuova? Aggiungila a questo test');
+  11, 'Tabella nuova? Aggiungila a questo test');
 
 create table public.tabella_futura (id int);
 create function public.funzione_futura() returns int language sql as 'select 1';
@@ -53,6 +53,13 @@ select lives_ok($$ insert into scenarios (department_id, nome)
 select is((select created_by from scenarios), '00000000-0000-0000-0000-00000000000a'::uuid, 'created_by è l''utente corrente');
 select lives_ok($$ insert into scenario_results (scenario_id, indicatori) select id, '{}' from scenarios $$, 'Anna salva un risultato');
 
+select lives_ok($$ insert into reports (titolo, contenuto) values ('Report di Anna', '{"a":1}') $$, 'Anna salva un report');
+select is((select organization_id from reports), (select id from organizations), 'Il report è della sua organizzazione');
+select is((select share_token from reports), null, 'Un report nasce non condiviso');
+select lives_ok($$ update reports set share_token = '50000000-0000-4000-8000-00000000000a' $$, 'Anna condivide il report');
+select throws_ok($$ update reports set contenuto = '{}' $$, '42501', null, 'La fotografia del report non si modifica');
+select throws_ok($$ insert into reports (titolo, contenuto, organization_id) select 'X', '{}', id from organizations $$, '42501', null, 'L''organizzazione del report non si sceglie');
+
 select throws_ok($$ update profiles set organization_id = gen_random_uuid() $$, '42501', null, 'Il profilo non può cambiare organizzazione');
 select throws_ok($$ update profiles set ruolo = 'membro' $$, '42501', null, 'Il ruolo non è modificabile dall''utente');
 select throws_ok($$ insert into subscriptions (organization_id) select id from organizations $$, '42501', null, 'Gli abbonamenti sono in sola lettura');
@@ -76,6 +83,7 @@ create function pg_temp.dati_anna() returns text language sql as $$
     (select string_agg(x::text, ',') from public.process_steps x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
     (select string_agg(x::text, ',') from public.scenarios x where x.department_id = '10000000-0000-0000-0000-00000000000a'),
     (select string_agg(x::text, ',') from public.scenario_results x where x.scenario_id = i.scenario_anna),
+    (select string_agg(x::text, ',') from public.reports x where x.organization_id = i.org_anna),
     (select x::text from public.subscriptions x where x.organization_id = i.org_anna))
   from pg_temp.ids i;
 $$;
@@ -86,7 +94,7 @@ set local role authenticated;
 set local request.jwt.claims = '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}';
 select is_empty(format('select * from %I', t), 'Senza organizzazione non si legge ' || t)
 from unnest(array['organizations', 'profiles', 'departments', 'ticket_categories', 'members',
-  'tools', 'process_steps', 'scenarios', 'scenario_results', 'subscriptions']) t;
+  'tools', 'process_steps', 'scenarios', 'scenario_results', 'reports', 'subscriptions']) t;
 
 -- ------------------------------------------------- Bruno con organizzazione
 select lives_ok($$ select create_organization('Bruno', 'Beta Srl') $$, 'Bruno crea la sua organizzazione');
@@ -96,7 +104,7 @@ select results_eq('select nome from organizations', array['Beta Srl'], 'Bruno ve
 select results_eq('select nome from profiles', array['Bruno'], 'Bruno vede solo il suo profilo');
 select is_empty(format('select * from %I', t), 'Bruno non legge ' || t)
 from unnest(array['departments', 'ticket_categories', 'members', 'tools', 'process_steps',
-  'scenarios', 'scenario_results', 'subscriptions']) t;
+  'scenarios', 'scenario_results', 'reports', 'subscriptions']) t;
 
 -- Un reparto e una persona di Bruno, per provare a spostarli.
 select lives_ok($$ insert into departments (id, organization_id)
@@ -124,6 +132,8 @@ select throws_ok(q, '42501', null, 'Bruno non può: ' || q) from unnest(array[
   $$update members set department_id = '10000000-0000-0000-0000-00000000000a'$$,
   $$update profiles set organization_id = (select org_anna from ids)$$,
   $$update scenario_results set indicatori = '{}'$$,
+  $$update reports set titolo = 'X'$$,
+  $$insert into reports (organization_id, titolo, contenuto) select org_anna, 'X', '{}' from ids$$,
   $$update subscriptions set piano = 'pro'$$,
   $$delete from organizations$$,
   $$delete from profiles$$,
@@ -140,6 +150,8 @@ select is_empty(q, 'Nessuna riga di Anna per: ' || q) from unnest(array[
   $$update tools set nome = 'X' returning id$$,
   $$update process_steps set nome = 'X' returning id$$,
   $$update scenarios set nome = 'X' returning id$$,
+  $$update reports set share_token = null returning id$$,
+  $$delete from reports returning id$$,
   $$delete from scenario_results returning id$$,
   $$delete from scenarios returning id$$,
   $$delete from process_steps returning id$$,
@@ -180,10 +192,23 @@ set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
 select throws_ok(format('select * from %I', t), '42501', null, 'anon non legge ' || t)
 from unnest(array['organizations', 'profiles', 'departments', 'ticket_categories', 'members',
-  'tools', 'process_steps', 'scenarios', 'scenario_results', 'subscriptions']) t;
+  'tools', 'process_steps', 'scenarios', 'scenario_results', 'reports', 'subscriptions']) t;
 select throws_ok($$ select create_organization('X', 'Y') $$, '42501', null, 'anon non crea organizzazioni');
 select throws_ok('select salva_onboarding()', '42501', null, 'anon non salva l''onboarding');
 select throws_ok($$ select salva_scenario('X', '[]', '{}') $$, '42501', null, 'anon non salva scenari');
+
+select results_eq($$ select titolo, contenuto from leggi_report('50000000-0000-4000-8000-00000000000a') $$,
+  $$ values ('Report di Anna', '{"a":1}'::jsonb) $$, 'Con il token giusto anon legge il report');
+select is_empty($$ select * from leggi_report('50000000-0000-4000-8000-00000000000b') $$, 'Con un token sbagliato non si legge nulla');
+select is_empty($$ select * from leggi_report(null) $$, 'Senza token non si leggono i report non condivisi');
+
+reset role;
+savepoint revoca;
+update reports set share_token = null;
+set local role anon;
+select is_empty($$ select * from leggi_report('50000000-0000-4000-8000-00000000000a') $$, 'Dopo la revoca il link non funziona più');
+select is_empty($$ select * from leggi_report(null) $$, 'Un report revocato non si legge con un token nullo');
+rollback to savepoint revoca;
 
 -- ------------------------------------------------- I dati di Anna sono intatti
 reset role;

@@ -72,7 +72,10 @@ Regole di base (tutte in un modulo puro, testabile, senza dipendenze dall'interf
 - **Equivalente FTE** di un risparmio = ore liberate ÷ (ore mensili di una persona a tempo pieno × fattore di produttività).
 - **Carico per persona** = le ore di ogni categoria divise tra chi la gestisce (competenze), in proporzione alla capacità di ciascuno. Una categoria con ore da lavorare ma senza nessuno che la gestisca è "scoperta" e va segnalata. Capacità, utilizzo e coda restano calcolati sul team intero.
 - **Punto critico** = nell'ordine: categoria scoperta con più ore; persona con l'utilizzo più alto; se più persone sono alla pari, categoria con più ore.
-- **Confronto con la baseline**: utilizzo, attesa e costo per ticket migliorano se scendono, la % entro SLA se sale. Carico e capacità sono neutri: mostrano la differenza senza giudizio.
+- **Confronto con la baseline**: utilizzo, attesa e costo per ticket migliorano se scendono, la % entro SLA se sale. Carico e capacità sono neutri: mostrano la differenza senza giudizio. Il costo mensile totale migliora se scende.
+- **SLA rispettato** = obiettivo raggiunto e nessuna categoria scoperta.
+- **Scenario migliore** = tra quelli che rispettano lo SLA, il costo mensile più basso; a parità, l'utilizzo più basso. Se nessuno rispetta lo SLA non c'è un migliore e va detto.
+- **Frasi di sintesi** (`lib/engine/summary.ts`): template deterministici, senza AI. Non citano mai i nomi delle persone, perché finiscono nei report condivisi.
 
 Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AHT 12 minuti).
 
@@ -91,9 +94,10 @@ Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AH
 | process_steps | id, department_id, ordine, nome, responsabile, tempo_minuti |
 | scenarios | id, department_id, nome, modifiche (jsonb), created_by, created_at |
 | scenario_results | id, scenario_id, indicatori (jsonb), calcolato_il |
+| reports | id, organization_id, titolo, contenuto (jsonb, fotografia immutabile del confronto), share_token (null = non condiviso), created_at |
 | subscriptions | id, organization_id, stripe_customer_id, stripe_subscription_id, piano, stato, fine_prova |
 
-Row Level Security attiva su tutte le tabelle: ogni utente vede solo i dati della propria organizzazione.
+Row Level Security attiva su tutte le tabelle: ogni utente vede solo i dati della propria organizzazione. Unica eccezione: chi ha il link di un report condiviso ne legge la fotografia tramite la funzione `leggi_report(token)`.
 
 ---
 
@@ -195,6 +199,7 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – Carico per persona.** Serve alla dashboard e agli scenari: il motore ora conosce le competenze (sezione 3). Negli scenari, chi aggiunge una persona sceglie anche quali categorie gestisce.
 - **2026-12-14 – Colori dell'utilizzo.** Verde fino all'85%, arancione oltre l'85%, rosso dal 100% compreso, dove lo SLA non è più raggiungibile.
 - **2026-12-14 – Salvataggio degli scenari.** La funzione `salva_scenario` scrive insieme `scenarios` e `scenario_results`; gli indicatori li ricalcola il server e si conserva solo l'ultimo risultato. Gli scenari predefiniti si aprono compilati ma non salvati.
+- **2026-12-14 – Report.** Il report è una fotografia: non cambia se dopo si modificano gli scenari. L'export PDF usa la stampa del browser. Il link pubblico (`/r/[token]`) mostra nome dell'azienda, indicatori e costi totali, mai persone o costi individuali, e si può revocare.
 
 ---
 

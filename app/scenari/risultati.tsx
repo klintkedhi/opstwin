@@ -5,6 +5,7 @@ import {
   conSegno,
   frasePuntoCritico,
   KPI,
+  senzaCostoTotale,
   testoValore,
 } from "@/lib/indicatori";
 import type { valutaScenario } from "@/lib/scenari/valuta";
@@ -24,7 +25,7 @@ export function RisultatiScenario({
   return (
     <section aria-label="Risultati dello scenario" className="grid gap-4">
       <dl className="grid gap-px overflow-hidden rounded-xl bg-border ring-1 ring-border sm:grid-cols-2">
-        {confronto.map((c) => (
+        {senzaCostoTotale(confronto).map((c) => (
           <div key={c.chiave} className="bg-card p-4">
             <dt className="text-sm text-muted-foreground">{KPI[c.chiave].nome}</dt>
             <dd>

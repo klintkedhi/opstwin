@@ -47,7 +47,16 @@ export const KPI: Record<KpiKey, DescrizioneKpi> = {
     formato: formatoEuro,
     assente: "n.d.",
   },
+  costoTotale: {
+    nome: "Costo mensile totale",
+    formato: formatoEuro,
+    assente: "n.d.",
+  },
 };
+
+/** Gli indicatori dei riquadri: il costo totale lì è già scritto a parte. */
+export const senzaCostoTotale = (indicatori: readonly KpiComparison[]) =>
+  indicatori.filter(({ chiave }) => chiave !== "costoTotale");
 
 export function testoValore(chiave: KpiKey, valore: number | null): string {
   return valore === null ? KPI[chiave].assente : KPI[chiave].formato(valore);

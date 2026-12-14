@@ -6,16 +6,16 @@ import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldError } from "@/components/ui/field";
 
-import { elimina } from "./actions";
+import type { Esito } from "./actions";
 import { esegui } from "./esegui";
 
 /** Pulsante con conferma: l'eliminazione non si può annullare. */
-export function EliminaScenario({
-  id,
+export function EliminaConConferma({
+  elimina,
   nome,
   onEliminato,
 }: {
-  id: string;
+  elimina: () => Promise<Esito>;
   nome: string;
   onEliminato: () => void;
 }) {
@@ -45,7 +45,7 @@ export function EliminaScenario({
         disabled={inCorso}
         onClick={() =>
           startTransition(async () => {
-            const esito = await esegui(() => elimina(id));
+            const esito = await esegui(elimina);
             if (esito.ok) onEliminato();
             else setErrore(esito.messaggio);
           })

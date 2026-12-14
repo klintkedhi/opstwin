@@ -7,7 +7,8 @@ export type KpiKey =
   | "utilizzoPct"
   | "attesaMediaMinuti"
   | "entroSlaPct"
-  | "costoPerTicket";
+  | "costoPerTicket"
+  | "costoTotale";
 
 export type Outcome = "migliora" | "peggiora" | "neutro" | "invariato";
 
@@ -64,6 +65,7 @@ const REGOLE: readonly Rule[] = [
     verso: -1,
     soglia: 0.005,
   },
+  { chiave: "costoTotale", valore: (r) => r.costoTotale, verso: -1, soglia: 0.005 },
 ];
 
 function outcome(
