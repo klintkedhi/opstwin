@@ -8,7 +8,7 @@ import {
 import { calculateTotalCost, costPerTicket } from "./costs";
 import { analyzeQueue } from "./erlang";
 import type { Results, ServiceLevel, Team } from "./types";
-import { calculateWorkload, type Workload } from "./workload";
+import { calculateWorkload, totalTickets, type Workload } from "./workload";
 
 function serviceLevel(
   team: Team,
@@ -42,10 +42,6 @@ export function evaluateTeam(team: Team): Results {
   const utilizzo = calculateUtilization(workload.ore, capacitaOre);
   const statoUtilizzo = utilizationStatus(utilizzo);
   const costoTotale = calculateTotalCost(team);
-  const ticketRicevuti = team.categories.reduce(
-    (sum, category) => sum + category.volumeMensile,
-    0,
-  );
 
   return {
     caricoOre: workload.ore,
@@ -58,6 +54,6 @@ export function evaluateTeam(team: Team): Results {
         ? { stato: "sla_non_raggiungibile" }
         : serviceLevel(team, workload, agentiEquivalenti, oreCopertura),
     costoTotale,
-    costoPerTicket: costPerTicket(costoTotale, ticketRicevuti),
+    costoPerTicket: costPerTicket(costoTotale, totalTickets(team.categories)),
   };
 }

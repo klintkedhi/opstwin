@@ -28,6 +28,9 @@ function append<T extends WithId>(items: readonly T[], item: T): T[] {
 function applyChange(team: Team, change: ScenarioChange): Team {
   switch (change.tipo) {
     case "aggiungi_persona":
+      for (const id of change.persona.competenze ?? []) {
+        assertExists(team.categories, id);
+      }
       return { ...team, members: append(team.members, change.persona) };
 
     case "rimuovi_persona":

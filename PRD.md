@@ -70,6 +70,9 @@ Regole di base (tutte in un modulo puro, testabile, senza dipendenze dall'interf
 - **Tempo di attesa e % entro SLA**: modello a coda Erlang C (M/M/c). Arrivi orari = volume mensile ÷ ore di copertura mensili; c = agenti equivalenti presenti in media = capacità mensile ÷ ore di copertura mensili, **senza arrotondare** (estensione di Erlang C ai valori decimali); tempo di servizio = AHT medio pesato. Se utilizzo ≥ 100% mostrare "SLA non raggiungibile" invece di un numero.
 - **Costo per ticket** = (costo persone + costo strumenti) ÷ ticket gestiti.
 - **Equivalente FTE** di un risparmio = ore liberate ÷ (ore mensili di una persona a tempo pieno × fattore di produttività).
+- **Carico per persona** = le ore di ogni categoria divise tra chi la gestisce (competenze), in proporzione alla capacità di ciascuno. Una categoria con ore da lavorare ma senza nessuno che la gestisca è "scoperta" e va segnalata. Capacità, utilizzo e coda restano calcolati sul team intero.
+- **Punto critico** = nell'ordine: categoria scoperta con più ore; persona con l'utilizzo più alto; se più persone sono alla pari, categoria con più ore.
+- **Confronto con la baseline**: utilizzo, attesa e costo per ticket migliorano se scendono, la % entro SLA se sale. Carico e capacità sono neutri: mostrano la differenza senza giudizio.
 
 Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AHT 12 minuti).
 
@@ -189,6 +192,9 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – Stato dell'onboarding.** `departments.onboarding_completato_il` registra quando il wizard è concluso; ogni organizzazione ha un solo reparto per tipo.
 - **2026-12-14 – Conferma email obbligatoria.** In Supabase Auth "Confirm email" deve restare attivo, anche online: altrimenti chiunque può registrare l'email di un altro con una propria password e restare nel suo account.
 - **2026-12-14 – Pagina iniziale anticipata.** La presentazione del prodotto su `/` è stata realizzata prima della fase 7; prezzi, form e CRM restano nella fase 7. L'app parte da `/dashboard`.
+- **2026-12-14 – Carico per persona.** Serve alla dashboard e agli scenari: il motore ora conosce le competenze (sezione 3). Negli scenari, chi aggiunge una persona sceglie anche quali categorie gestisce.
+- **2026-12-14 – Colori dell'utilizzo.** Verde fino all'85%, arancione oltre l'85%, rosso dal 100% compreso, dove lo SLA non è più raggiungibile.
+- **2026-12-14 – Salvataggio degli scenari.** La funzione `salva_scenario` scrive insieme `scenarios` e `scenario_results`; gli indicatori li ricalcola il server e si conserva solo l'ultimo risultato. Gli scenari predefiniti si aprono compilati ma non salvati.
 
 ---
 

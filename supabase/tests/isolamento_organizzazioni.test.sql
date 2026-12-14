@@ -165,6 +165,16 @@ select is(salva_onboarding(completa => true, categorie =>
 select is(salva_onboarding(persone => '[]'), true, 'Dopo la conclusione risponde che è già concluso');
 select results_eq('select nome from members', array['Ada'], 'Dopo la conclusione i dati non cambiano');
 
+-- ------------------------------------------------- salva_scenario
+select lives_ok($$ select salva_scenario(' Prova ', '[]', '{"v":1}') $$, 'Bruno salva uno scenario');
+select results_eq('select nome from scenarios', array['Prova'], 'Lo scenario è nel suo reparto');
+select lives_ok($$ select salva_scenario('Prova 2', '[{"a":1}]', '{"v":2}', (select id from scenarios)) $$, 'Bruno aggiorna lo scenario');
+select results_eq('select nome from scenarios', array['Prova 2'], 'L''aggiornamento non crea un secondo scenario');
+select results_eq($$ select indicatori ->> 'v' from scenario_results $$, array['2'], 'Resta solo l''ultimo risultato');
+select throws_ok($$ select salva_scenario('X', '[]', '[]', (select id from scenarios)) $$, '23514', null, 'Indicatori non validi');
+select results_eq('select nome from scenarios', array['Prova 2'], 'Un salvataggio fallito non cambia lo scenario');
+select throws_ok($$ select salva_scenario('X', '[]', '{}', (select scenario_anna from ids)) $$, 'P0002', null, 'Bruno non aggiorna lo scenario di Anna');
+
 -- ------------------------------------------------- Visitatore non autenticato
 set local role anon;
 set local request.jwt.claims = '{"role":"anon"}';
@@ -173,6 +183,7 @@ from unnest(array['organizations', 'profiles', 'departments', 'ticket_categories
   'tools', 'process_steps', 'scenarios', 'scenario_results', 'subscriptions']) t;
 select throws_ok($$ select create_organization('X', 'Y') $$, '42501', null, 'anon non crea organizzazioni');
 select throws_ok('select salva_onboarding()', '42501', null, 'anon non salva l''onboarding');
+select throws_ok($$ select salva_scenario('X', '[]', '{}') $$, '42501', null, 'anon non salva scenari');
 
 -- ------------------------------------------------- I dati di Anna sono intatti
 reset role;

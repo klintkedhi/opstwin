@@ -14,10 +14,20 @@ export function parseNumero(testo: string): number | null {
 
 const formato = new Intl.NumberFormat("it-IT");
 
+/** Come parseNumero, ma accetta anche un segno: "-20" o "+30". */
+function parseNumeroConSegno(testo: string): number | null {
+  const [, segno, resto] = /^\s*([+\-−]?)\s*(.*)$/.exec(testo) ?? [];
+  const n = parseNumero(resto ?? "");
+  return n !== null && segno && segno !== "+" ? -n : n;
+}
+
 /** Nel form è una stringa, dopo la validazione un numero. */
-function numero(min: number, max: number, { intero = false } = {}) {
+export function numero(min: number, max: number, { intero = false } = {}) {
   return z.union([z.string(), z.number()]).transform((valore, ctx) => {
-    const n = typeof valore === "number" ? valore : parseNumero(valore);
+    const n =
+      typeof valore === "number"
+        ? valore
+        : (min < 0 ? parseNumeroConSegno : parseNumero)(valore);
     const errore = (message: string) => {
       ctx.addIssue({ code: "custom", message });
       return z.NEVER;
@@ -35,7 +45,7 @@ function numero(min: number, max: number, { intero = false } = {}) {
   });
 }
 
-const nome = z
+export const nome = z
   .string()
   .trim()
   .min(1, "Inserisci un nome.")
@@ -43,8 +53,8 @@ const nome = z
 const ora = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Inserisci un orario valido.");
-const costoMensile = numero(0, 1_000_000);
-const percentuale = numero(0, 100);
+export const costoMensile = numero(0, 1_000_000);
+export const percentuale = numero(0, 100);
 
 export const teamSchema = z.object({
   persone: z

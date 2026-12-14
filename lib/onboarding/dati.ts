@@ -1,6 +1,9 @@
 import "server-only";
 
-import type { Reparto } from "@/lib/reparto";
+import { redirect } from "next/navigation";
+
+import { requireProfile } from "@/lib/auth";
+import { repartoToTeam, type Reparto } from "@/lib/reparto";
 import { createClient } from "@/lib/supabase/server";
 
 import type {
@@ -30,6 +33,14 @@ export async function caricaReparto(): Promise<Reparto | null> {
     .maybeSingle();
   if (error) throw error;
   return data;
+}
+
+/** Per le pagine che richiedono l'onboarding concluso: utente e baseline. */
+export async function requireTeam() {
+  const sessione = await requireProfile();
+  const reparto = await caricaReparto();
+  if (!reparto?.onboarding_completato_il) redirect("/onboarding");
+  return { ...sessione, team: repartoToTeam(reparto) };
 }
 
 /** Passi da salvare insieme. Quelli assenti restano come sono. */

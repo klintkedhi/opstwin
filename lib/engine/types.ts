@@ -6,6 +6,8 @@ export type Member = {
   /** Euro al mese. */
   costoMensile: number;
   oreSettimanali: number;
+  /** Id delle categorie che gestisce. Se assente le gestisce tutte. */
+  competenze?: readonly string[];
 };
 
 export type TicketCategory = {

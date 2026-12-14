@@ -41,6 +41,7 @@ export function repartoToTeam(reparto: Reparto): Team {
       nome: m.nome,
       costoMensile: m.costo_mensile,
       oreSettimanali: m.ore_settimanali,
+      competenze: m.competenze,
     })),
     categories: reparto.ticket_categories.map((c) => ({
       id: c.id,
@@ -71,7 +72,12 @@ export function repartoToValori(reparto: Reparto): ValoriWizard {
   const tutteLeCategorie = reparto.ticket_categories.map(({ id }) => id);
 
   return {
-    persone: repartoToTeam(reparto).members.map((m) => ({ ...m })),
+    persone: reparto.members.map((m) => ({
+      id: m.id,
+      nome: m.nome,
+      costoMensile: m.costo_mensile,
+      oreSettimanali: m.ore_settimanali,
+    })),
     categorie: reparto.ticket_categories.map((c) => ({
       id: c.id,
       nome: c.nome,

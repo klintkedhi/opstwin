@@ -216,6 +216,9 @@ isOneToOne: false
                            },
 "salva_onboarding":
 { Args: { "categorie"?: Json,"completa"?: boolean,"copertura"?: Json,"persone"?: Json,"strumenti"?: Json }; Returns: boolean
+                           },
+"salva_scenario":
+{ Args: { "indicatori": Json,"modifiche": Json,"nome": string,"scenario_id"?: string }; Returns: string
                            }
           }
           Enums: {

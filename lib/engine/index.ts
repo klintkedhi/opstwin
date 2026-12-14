@@ -1,5 +1,7 @@
 export * from "./capacity";
+export * from "./compare";
 export * from "./costs";
+export * from "./distribution";
 export * from "./erlang";
 export * from "./evaluate";
 export * from "./scenario";

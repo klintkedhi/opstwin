@@ -48,6 +48,11 @@ function categoryWorkload(
   };
 }
 
+/** Ticket ricevuti al mese, compresi quelli risolti in automatico. */
+export function totalTickets(categories: readonly TicketCategory[]): number {
+  return categories.reduce((sum, { volumeMensile }) => sum + volumeMensile, 0);
+}
+
 /** Carico mensile al netto di deflessione e riduzioni di tempo. */
 export function calculateWorkload(
   team: Pick<Team, "categories" | "tools">,
