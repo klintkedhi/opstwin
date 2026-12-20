@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { evaluateTeam } from "@/lib/engine";
 import {
+  categorieDelProcesso,
   primoPassoDaCompilare,
-  repartoToTeam,
-  repartoToValori,
-  type Reparto,
-} from "@/lib/reparto";
+  processoToTeam,
+  processoToValori,
+  type ProcessoSupporto,
+} from "@/lib/processo-supporto";
 
 import { creaDatiDemo } from "../demo";
 import {
@@ -17,31 +18,61 @@ import {
   teamSchema,
 } from "../schema";
 
-/** Il reparto demo come lo restituirebbe il database. */
-function repartoDemo(): Reparto {
+const SMISTAMENTO = "00000000-0000-4000-8000-000000000001";
+
+/**
+ * Processo di supporto con le categorie date, come lo salva salva_onboarding:
+ * smistamento iniziale diramato verso le categorie, in proporzione ai volumi.
+ */
+function processoConCategorie(
+  categorie: { id: string; nome: string; volumeMensile: number; ahtMinuti: number }[],
+): Pick<ProcessoSupporto, "volume_mensile" | "attivita" | "collegamenti"> {
+  const totale = categorie.reduce((sum, c) => sum + c.volumeMensile, 0);
+  return {
+    volume_mensile: totale,
+    attivita: [
+      { id: SMISTAMENTO, nome: "Smistamento", tempo_minuti: 0, iniziale: true },
+      ...categorie.map((c) => ({
+        id: c.id,
+        nome: c.nome,
+        tempo_minuti: c.ahtMinuti,
+        iniziale: false,
+      })),
+    ],
+    collegamenti: categorie.flatMap((c) => [
+      {
+        da_attivita_id: SMISTAMENTO,
+        a_attivita_id: c.id,
+        probabilita: totale > 0 ? c.volumeMensile / totale : 1 / categorie.length,
+      },
+      { da_attivita_id: c.id, a_attivita_id: null, probabilita: 1 },
+    ]),
+  };
+}
+
+/** Il processo demo come lo restituirebbe il database. */
+function processoDemo(): ProcessoSupporto {
   const { team, categorie, copertura } = creaDatiDemo();
   return {
     id: crypto.randomUUID(),
+    cliente_id: crypto.randomUUID(),
     onboarding_completato_il: null,
-    giorni_copertura: copertura.giorni,
+    giorni_lavorativi: copertura.giorni,
     ora_inizio: `${copertura.oraInizio}:00`,
     ora_fine: `${copertura.oraFine}:00`,
-    sla_target_hours: copertura.slaOre,
-    sla_target_pct: copertura.slaPercentuale,
-    members: team.persone.map((p) => ({
+    obiettivo_ore: copertura.slaOre,
+    obiettivo_pct: copertura.slaPercentuale,
+    fattore_produttivita: null,
+    ...processoConCategorie(categorie.categorie),
+    risorse: team.persone.map((p) => ({
       id: p.id,
       nome: p.nome,
+      quantita: 1,
       costo_mensile: p.costoMensile,
       ore_settimanali: p.oreSettimanali,
-      competenze: categorie.categorie.map(({ id }) => id),
+      attivita_ids: categorie.categorie.map(({ id }) => id),
     })),
-    ticket_categories: categorie.categorie.map((c) => ({
-      id: c.id,
-      nome: c.nome,
-      volume_mensile: c.volumeMensile,
-      aht_minuti: c.ahtMinuti,
-    })),
-    tools: [],
+    strumenti: [],
   };
 }
 
@@ -74,7 +105,7 @@ describe("dati demo", () => {
 
   it("danno la baseline attesa", () => {
     // 1.000 × 6 + 700 × 18 + 300 × 14 = 22.800 minuti = 380 ore.
-    const results = evaluateTeam(repartoToTeam(repartoDemo()));
+    const results = evaluateTeam(processoToTeam(processoDemo()));
     expect(results.caricoOre).toBeCloseTo(380);
     expect(results.capacitaOre).toBeCloseTo(649.5);
     expect(results.utilizzo).toBeCloseTo(0.585, 3);
@@ -87,17 +118,51 @@ describe("dati demo", () => {
   });
 });
 
-describe("conversione del reparto", () => {
+describe("conversione del processo", () => {
   it("calcola le ore di copertura anche con i minuti", () => {
-    const reparto = { ...repartoDemo(), ora_inizio: "08:30:00" };
-    expect(repartoToTeam(reparto).coverage.oreGiorno).toBe(9.5);
+    const processo = { ...processoDemo(), ora_inizio: "08:30:00" };
+    expect(processoToTeam(processo).coverage.oreGiorno).toBe(9.5);
+  });
+
+  it("ricostruisce volumi interi anche da quote periodiche", () => {
+    const categorie = [1000, 1000, 1000, 7].map((volumeMensile, i) => ({
+      id: `c${i}`,
+      nome: `Categoria ${i}`,
+      volumeMensile,
+      ahtMinuti: 5,
+    }));
+    const processo = { ...processoDemo(), ...processoConCategorie(categorie) };
+    expect(categorieDelProcesso(processo)).toEqual(categorie);
+  });
+
+  it("con volumi a zero non perde le categorie", () => {
+    const categorie = [
+      { id: "a", nome: "A", volumeMensile: 0, ahtMinuti: 3 },
+      { id: "b", nome: "B", volumeMensile: 0, ahtMinuti: 4 },
+    ];
+    const processo = { ...processoDemo(), ...processoConCategorie(categorie) };
+    expect(categorieDelProcesso(processo)).toEqual(categorie);
+  });
+
+  it("somma le persone di una risorsa con quantità", () => {
+    const processo = processoDemo();
+    processo.risorse = [{ ...processo.risorse[0], quantita: 3 }];
+    const [membro] = processoToTeam(processo).members;
+    expect(membro.costoMensile).toBe(processo.risorse[0].costo_mensile * 3);
+    expect(membro.oreSettimanali).toBe(processo.risorse[0].ore_settimanali * 3);
+  });
+
+  it("rifiuta un processo che non ha la forma del supporto", () => {
+    const processo = processoDemo();
+    processo.collegamenti = processo.collegamenti.slice(1);
+    expect(() => processoToTeam(processo)).toThrow(/non raggiungibile/);
   });
 
   it("ricostruisce i valori del wizard", () => {
-    const reparto = repartoDemo();
-    const [categoria] = reparto.ticket_categories;
-    reparto.members[0].competenze = [];
-    reparto.tools = [
+    const processo = processoDemo();
+    const categoria = processo.attivita[1];
+    processo.risorse[0].attivita_ids = [];
+    processo.strumenti = [
       {
         id: crypto.randomUUID(),
         nome: "Chatbot",
@@ -108,7 +173,8 @@ describe("conversione del reparto", () => {
       },
     ];
 
-    const valori = repartoToValori(reparto);
+    const valori = processoToValori(processo);
+    expect(valori.categorie).toHaveLength(3);
     expect(valori.categorie[0].personeIds).toHaveLength(4);
     expect(valori.copertura.oraInizio).toBe("09:00");
     expect(valori.strumenti[0]).toMatchObject({
@@ -121,19 +187,19 @@ describe("conversione del reparto", () => {
 
 describe("ripresa del wizard", () => {
   it("riparte dal primo passo incompleto", () => {
-    const reparto = repartoDemo();
-    const passo = (modifica: Partial<Reparto>) =>
-      primoPassoDaCompilare(repartoToValori({ ...reparto, ...modifica }));
+    const processo = processoDemo();
+    const passo = (modifica: Partial<ProcessoSupporto>) =>
+      primoPassoDaCompilare(processoToValori({ ...processo, ...modifica }));
 
-    expect(passo({ members: [] })).toBe(0);
-    expect(passo({ ticket_categories: [] })).toBe(1);
+    expect(passo({ risorse: [] })).toBe(0);
+    expect(passo({ attivita: [], collegamenti: [] })).toBe(1);
     expect(passo({})).toBe(2);
   });
 
   it("torna alle categorie se una è rimasta senza persone", () => {
-    const reparto = repartoDemo();
-    for (const persona of reparto.members) persona.competenze.pop();
-    expect(primoPassoDaCompilare(repartoToValori(reparto))).toBe(1);
+    const processo = processoDemo();
+    for (const risorsa of processo.risorse) risorsa.attivita_ids.pop();
+    expect(primoPassoDaCompilare(processoToValori(processo))).toBe(1);
   });
 });
 

@@ -1,198 +1,236 @@
-# PRD – OpsTwin (nome provvisorio)
+# PRD – OpsTwin (v2)
 
-Digital twin dei processi aziendali per PMI: modella un dipartimento, simula scenari "what if" e ottieni numeri concreti prima di decidere.
+Digital twin dei processi aziendali per consulenti e analisti: descrivi un processo a parole, ottieni la mappa con attività, persone e strumenti, simula scenari "what if" e porta al cliente numeri concreti.
 
-Documento di riferimento per lo sviluppo in Cursor. Ogni prompt di sviluppo deve rispettare quanto scritto qui; se una scelta cambia, aggiorna prima questo file.
+> **v2, approvata il 2026-12-20.** Sostituisce la v1 (solo customer support), le cui decisioni restano nel registro in fondo.
+> Scelte di partenza: target consulenti e analisti; mappa con attività e diramazioni, senza attività in parallelo; il processo nasce da una descrizione testuale con AI; il lavoro esistente si converte e si tiene.
 
 ---
 
 ## 1. Visione e problema
 
-**Problema.** Nelle PMI le decisioni sui team (assumere, sostituire chi se ne va, adottare un nuovo tool, cambiare un processo) si prendono a intuito. Nessuno sa dire con numeri quanto peggiora il servizio se esce una persona, o quante ore libera davvero un chatbot.
+**Problema.** Chi ottimizza processi per mestiere (consulenti di operations, analisti, PMO esterni) lavora con strumenti separati: la mappa in Visio o Miro, i numeri in Excel, gli scenari in una presentazione. Mappare un processo richiede giorni di interviste, i numeri non sono collegati alla mappa e ogni "e se…?" del cliente significa rifare i fogli di calcolo a mano.
 
-**Soluzione.** OpsTwin crea un gemello digitale di un dipartimento: persone, processi, volumi di lavoro e strumenti. Su questo modello l'utente simula scenari e confronta i risultati in termini di tempi, capacità, costi e livello di servizio.
+**Soluzione.** OpsTwin tiene in un unico modello processo, persone e strumenti. Il consulente descrive il processo a parole (dagli appunti di un'intervista, per esempio), l'AI propone la mappa con attività, ruoli, tempi e volumi, il consulente la corregge e il motore calcola subito colli di bottiglia, tempi di attraversamento e costi. Su questo modello si simulano scenari e si consegna al cliente un report confrontabile.
 
-**MVP:** solo il **customer support**. Altri dipartimenti (vendite, amministrazione) arrivano dopo.
+**Target iniziale.** Consulenti indipendenti e piccole società di consulenza (1–20 consulenti) che lavorano su processi e operations di PMI e medie imprese; analisti interni che svolgono lo stesso lavoro. Utente e decisore d'acquisto coincidono spesso (il consulente o il partner dello studio).
 
-**Target iniziale.** PMI italiane da 20 a 200 dipendenti con un team di supporto da 3 a 20 persone. Utente principale: responsabile customer support / operations. Decisore d'acquisto: COO, CEO o responsabile del supporto.
+**Promessa commerciale.** "Dall'intervista al cliente a una mappa del processo con numeri e scenari, in un'ora invece che in una settimana."
 
-**Promessa commerciale.** "In 15 minuti sai quanto ti costa davvero ogni decisione sul tuo team di supporto."
+**Cosa cambia rispetto alla v1.** Il customer support non è più il prodotto ma uno dei processi che si possono modellare; diventa un esempio pronto. Il motore passa da "un reparto con categorie di ticket" a "un processo fatto di attività collegate".
 
 ---
 
-## 2. Funzionalità MVP
+## 2. Concetti del modello
 
-### 2.1 Registrazione e onboarding guidato
-- Login con email (magic link) tramite Supabase Auth.
-- Wizard in 4 passi:
-  1. **Team**: nome persona o ruolo, costo mensile, ore settimanali.
-  2. **Categorie di ticket**: nome, volume mensile, tempo medio di gestione in minuti (AHT), chi le gestisce (competenze delle persone).
-  3. **Orari e obiettivo di servizio**: giorni e ore di copertura, SLA (es. 80% dei ticket con prima risposta entro 4 ore).
-  4. **Strumenti attuali**: nome, costo mensile, effetto (riduzione % del tempo su certe categorie o % di ticket risolti in automatico).
-- In alternativa: **import CSV** dei ticket (data apertura, categoria, tempo di gestione) da cui il sistema calcola volumi e tempi medi.
-- **Dati demo**: pulsante "Prova con un'azienda di esempio" (5 persone, 2.000 ticket/mese, 3 categorie).
+| Concetto | Cos'è | Esempio |
+| --- | --- | --- |
+| **Studio** | L'account del consulente o della società di consulenza (oggi `organizations`) | Rossi Consulting |
+| **Cliente** | L'azienda su cui il consulente lavora; uno studio ne ha molti | Alfa Srl |
+| **Processo** | Un flusso di lavoro di un cliente, con un volume in ingresso al mese | Gestione ordini, 1.200 ordini/mese |
+| **Attività** | Un passaggio del processo: tempo per unità, chi lo svolge, eventuale attesa esterna | "Verifica disponibilità", 6 minuti |
+| **Collegamento** | Da un'attività alla successiva, con una probabilità | 30% "Escalation al secondo livello", 70% "Chiusura" |
+| **Risorsa** | Persona o ruolo: costo mensile, ore settimanali, attività che sa svolgere | 2 × Addetto ordini, 2.100 €/mese |
+| **Strumento** | Software o automazione: costo mensile, effetti su attività precise | OCR che automatizza l'80% della "Registrazione fattura" |
+| **Calendario** | Giorni e ore in cui il processo lavora | Lun–Ven, 9–18 |
+| **Obiettivo di servizio** | Facoltativo: tempo massimo di attraversamento | Ordine evaso entro 24 ore lavorative |
 
-### 2.2 Stato attuale (baseline)
-Dashboard con: carico di lavoro mensile in ore, capacità disponibile, utilizzo del team (%), tempo medio di attesa stimato, % di ticket entro SLA, costo per ticket, persona o categoria più in sofferenza.
+Le diramazioni sono esclusive: ogni unità segue un solo ramo. Sono ammessi i ritorni indietro (rilavorazioni, es. "10% torna alla verifica"). Le attività in parallelo sono fuori dallo scope dell'MVP.
 
-### 2.3 Mappa del processo
-Diagramma del flusso del ticket (arrivo → smistamento → gestione → risoluzione/escalation) con tempi e responsabili per passaggio. Visualizzazione con React Flow, modificabile in modo semplice.
+---
 
-### 2.4 Scenari "what if"
-L'utente crea uno scenario partendo dalla baseline e applica una o più modifiche:
-- **Persone**: aggiungi / rimuovi una persona, cambia ore (part-time, ferie).
-- **Volumi**: crescita o calo % dei ticket, per categoria o totale.
-- **Strumenti**: adotta un tool (es. chatbot che risolve il 40% delle domande semplici, costo 300 €/mese).
-- **Processo**: cambia il tempo medio di una categoria (formazione, nuova procedura).
+## 3. Funzionalità MVP
 
-Ogni scenario mostra gli stessi indicatori della baseline e la differenza rispetto a essa.
+### 3.1 Studio e clienti
+- Login con email (magic link) tramite Supabase Auth, come oggi.
+- Elenco clienti dello studio; ogni cliente ha i suoi processi, scenari e report.
+- Più consulenti nello stesso studio (ruoli: titolare, membro), tutti vedono tutti i clienti dello studio.
 
-### 2.5 Confronto e report
-- Confronto affiancato di 2–3 scenari.
-- Frase di sintesi generata dai numeri, es. "Il chatbot costa 300 €/mese e libera 62 ore, pari a 0,4 persone a tempo pieno".
-- Export PDF e link di condivisione in sola lettura.
+### 3.2 Creazione del processo da descrizione (AI)
+- Il consulente incolla o scrive una descrizione libera del processo: attività, chi le fa, quanto durano, quanti casi al mese, dove si blocca.
+- L'AI restituisce un modello strutturato (attività, collegamenti con probabilità, ruoli, strumenti, volumi, calendario), validato con Zod prima di salvarlo.
+- **Nessun numero inventato in silenzio.** Ogni valore che non compare nella descrizione è segnato "stimato" e mostrato in evidenza finché il consulente non lo conferma o lo corregge. Le domande che l'AI non sa risolvere ("quanto dura la verifica?") compaiono come lista di dati mancanti.
+- La descrizione si può riprendere: "aggiungi un controllo qualità dopo l'imballaggio" modifica il modello esistente invece di rigenerarlo.
+- Esempio pronto: il customer support della v1 (5 persone, 2.000 ticket/mese) come processo già compilato.
 
-### 2.6 Abbonamento
-Prova gratuita 14 giorni, poi pagamento con Stripe Checkout; gestione piano dal Customer Portal di Stripe.
+### 3.3 Mappa del processo e correzioni
+- Mappa visuale del flusso (React Flow, disposizione automatica): attività, diramazioni con le percentuali, chi svolge ogni attività, strumenti attivi.
+- Ogni attività si colora in base all'utilizzo di chi la svolge (stesse soglie della v1: verde fino all'85%, arancione oltre, rosso dal 100%).
+- Correzioni da un pannello laterale: cliccando un'attività se ne modificano tempo, risorse, strumenti, collegamenti e probabilità; si aggiungono ed eliminano attività. Il disegno libero con trascinamento è fuori dallo scope dell'MVP.
+- Controlli di coerenza: probabilità in uscita che non sommano a 100%, attività irraggiungibili, cicli senza uscita, attività senza nessuno che la svolga.
+
+### 3.4 Stato attuale (baseline)
+Per il processo: volume gestibile al massimo, collo di bottiglia, tempo medio di attraversamento, costo per unità, costo mensile totale, ore liberabili.
+Per attività: volume, ore di lavoro, utilizzo, attesa media, costo (activity-based costing).
+Per risorsa: carico, capacità, utilizzo, attività su cui pesa di più.
+
+### 3.5 Scenari "what if"
+Le modifiche della v1 restano, generalizzate dalle categorie alle attività:
+- **Persone**: aggiungi, rimuovi, cambia ore.
+- **Volumi**: crescita o calo % del volume in ingresso.
+- **Strumenti**: adotta uno strumento con i suoi effetti su attività precise.
+- **Tempi**: cambia il tempo di un'attività.
+
+Nuove modifiche sul processo:
+- **Elimina un'attività** (i collegamenti passano alla successiva).
+- **Cambia le probabilità** di una diramazione (es. escalation dal 30% al 15%).
+- **Riassegna un'attività** a un altro ruolo.
+- **Automatizza un'attività** (scorciatoia di "adotta strumento" con effetto al 100% su quell'attività).
+
+Ogni scenario mostra gli stessi indicatori della baseline, la differenza e la mappa con le attività cambiate evidenziate.
+
+### 3.6 Confronto e report per il cliente
+- Confronto affiancato di 2–3 scenari, come oggi.
+- Frasi di sintesi deterministiche, es. "Automatizzare la registrazione fatture costa 200 €/mese, libera 54 ore e sposta il collo di bottiglia sull'approvazione".
+- Report con nome e logo dello studio e nome del cliente, export PDF e link in sola lettura revocabile (come oggi: mai costi individuali delle persone).
+
+### 3.7 Abbonamento
+Prova gratuita 14 giorni, poi Stripe Checkout e Customer Portal (fase G).
 
 ### Fuori dallo scope dell'MVP
-Integrazioni dirette con help desk (Zendesk, Freshdesk), più dipartimenti, AI che genera il processo da una descrizione testuale, ruoli e permessi avanzati.
+Attività in parallelo; disegno libero della mappa; import CSV o registri eventi (process mining); integrazioni con ERP, CRM o help desk dei clienti; simulazione a eventi discreti; ruoli e permessi per cliente; accesso del cliente finale all'app.
 
 ---
 
-## 3. Motore di calcolo
+## 4. Motore di calcolo
 
-Regole di base (tutte in un modulo puro, testabile, senza dipendenze dall'interfaccia: `lib/engine/`):
+Resta in `lib/engine/` come funzioni pure, con test. Si riusano capacità, distribuzione per competenze, Erlang C con agenti decimali, costi, confronto e sintesi; cambia il modello su cui lavorano.
 
-- **Carico di lavoro (ore/mese)** = Σ per categoria (volume × AHT) ÷ 60, al netto dei ticket risolti in automatico dagli strumenti e delle riduzioni di tempo.
-- **Capacità (ore/mese)** = Σ per persona (ore settimanali × 4,33 × fattore di produttività). Fattore di default 0,75 (riunioni, pause, formazione), modificabile.
-- **Utilizzo** = carico ÷ capacità. Sopra l'85% segnalare rischio; sopra il 100% la coda cresce senza limite.
-- **Tempo di attesa e % entro SLA**: modello a coda Erlang C (M/M/c). Arrivi orari = volume mensile ÷ ore di copertura mensili; c = agenti equivalenti presenti in media = capacità mensile ÷ ore di copertura mensili, **senza arrotondare** (estensione di Erlang C ai valori decimali); tempo di servizio = AHT medio pesato. Se utilizzo ≥ 100% mostrare "SLA non raggiungibile" invece di un numero.
-- **Costo per ticket** = (costo persone + costo strumenti) ÷ ticket gestiti.
-- **Equivalente FTE** di un risparmio = ore liberate ÷ (ore mensili di una persona a tempo pieno × fattore di produttività).
-- **Carico per persona** = le ore di ogni categoria divise tra chi la gestisce (competenze), in proporzione alla capacità di ciascuno. Una categoria con ore da lavorare ma senza nessuno che la gestisca è "scoperta" e va segnalata. Capacità, utilizzo e coda restano calcolati sul team intero.
-- **Punto critico** = nell'ordine: categoria scoperta con più ore; persona con l'utilizzo più alto; se più persone sono alla pari, categoria con più ore.
-- **Confronto con la baseline**: utilizzo, attesa e costo per ticket migliorano se scendono, la % entro SLA se sale. Carico e capacità sono neutri: mostrano la differenza senza giudizio. Il costo mensile totale migliora se scende.
-- **SLA rispettato** = obiettivo raggiunto e nessuna categoria scoperta.
-- **Scenario migliore** = tra quelli che rispettano lo SLA, il costo mensile più basso; a parità, l'utilizzo più basso. Se nessuno rispetta lo SLA non c'è un migliore e va detto.
-- **Frasi di sintesi** (`lib/engine/summary.ts`): template deterministici, senza AI. Non citano mai i nomi delle persone, perché finiscono nei report condivisi.
-
-Il motore deve avere test unitari con casi noti (es. 5 persone, 2.000 ticket, AHT 12 minuti).
-
----
-
-## 4. Modello dei dati (Supabase / Postgres)
-
-| Tabella | Campi principali |
-| --- | --- |
-| organizations | id, nome, settore, numero dipendenti, created_at |
-| profiles | id (= auth user), organization_id, nome, ruolo |
-| departments | id, organization_id, tipo (support), orari di copertura, sla_target_hours, sla_target_pct, onboarding_completato_il; un solo reparto per tipo in ogni organizzazione |
-| members | id, department_id, nome o ruolo, costo_mensile, ore_settimanali, competenze (array di category_id) |
-| ticket_categories | id, department_id, nome, volume_mensile, aht_minuti |
-| tools | id, department_id, nome, costo_mensile, effetti (jsonb: categoria, % deflessione, % riduzione tempo) |
-| process_steps | id, department_id, ordine, nome, responsabile, tempo_minuti |
-| scenarios | id, department_id, nome, modifiche (jsonb), created_by, created_at |
-| scenario_results | id, scenario_id, indicatori (jsonb), calcolato_il |
-| reports | id, organization_id, titolo, contenuto (jsonb, fotografia immutabile del confronto), share_token (null = non condiviso), created_at |
-| richieste_demo | id, nome, email, azienda, ruolo, numero_dipendenti, team_supporto, telefono, esigenza, privacy_accettata_il, stato dell'invio a HubSpot, created_at; solo il server la legge e la scrive |
-| crm_contatti | user_id, ultimo_accesso, stato della sincronizzazione con HubSpot, hubspot_deal_id; solo il server la legge e la scrive |
-| subscriptions | id, organization_id, stripe_customer_id, stripe_subscription_id, piano, stato, fine_prova |
-
-Row Level Security attiva su tutte le tabelle: ogni utente vede solo i dati della propria organizzazione. Unica eccezione: chi ha il link di un report condiviso ne legge la fotografia tramite la funzione `leggi_report(token)`.
+- **Visite per attività.** Con P la matrice delle probabilità dei collegamenti, il numero medio di volte che un'unità passa da ogni attività è v = e + Pᵀ·v (e = 1 sull'attività iniziale). Si risolve come sistema lineare, così i ritorni indietro sono gestiti. Un ciclo senza uscita rende il sistema singolare e va segnalato come errore di modello.
+- **Volume per attività** = volume in ingresso × visite, al netto della quota automatizzata dagli strumenti.
+- **Carico per attività (ore/mese)** = volume × tempo per unità ÷ 60, al netto delle riduzioni di tempo. Più effetti si compongono come oggi.
+- **Capacità per risorsa** = ore settimanali × 4,33 × fattore di produttività (default 0,75).
+- **Distribuzione.** Le ore di ogni attività si dividono tra chi può svolgerla, in proporzione alla capacità (come `distributeWorkload` oggi, con le attività al posto delle categorie). Attività con ore ma senza nessuno: "scoperta".
+- **Attesa per attività.** Ogni attività è una coda M/M/c: arrivi orari = volume ÷ ore di calendario; agenti = capacità dedicata a quell'attività ÷ ore di calendario, senza arrotondare; servizio = tempo per unità. Utilizzo ≥ 100% → "non sostenibile" invece di un numero.
+- **Tempo di attraversamento** = Σ visite × (attesa + tempo di lavoro + attesa esterna) su tutte le attività. È un'approssimazione a rete di code indipendenti (Jackson): va dichiarata nel prodotto e nei report.
+- **Collo di bottiglia** = l'attività il cui gruppo di risorse ha l'utilizzo più alto; in caso di parità, quella con più ore. Le attività scoperte vengono prima.
+- **Volume massimo sostenibile** = volume in ingresso ÷ utilizzo del collo di bottiglia.
+- **Costo per attività** = costo delle persone ripartito sulle ore lavorate per attività + costo degli strumenti che agiscono su di essa. **Costo per unità** = costo totale ÷ volume in ingresso.
+- **Obiettivo rispettato** = tempo di attraversamento entro l'obiettivo (se c'è), nessuna attività scoperta, nessuna attività oltre il 100%.
+- **Scenario migliore** = come oggi: tra quelli che rispettano l'obiettivo, il costo mensile più basso; a parità, l'utilizzo del collo di bottiglia più basso.
+- **Test di regressione.** Un processo con una sola attività e le categorie come rami deve riprodurre i numeri del caso di riferimento v1 (5 persone, 2.000 ticket, AHT 12 minuti: 3,33 agenti, attesa circa 3,3 minuti).
 
 ---
 
-## 5. Stack tecnico
+## 5. AI per la creazione del processo
 
-- **Frontend e backend**: Next.js (App Router) + TypeScript
-- **UI**: Tailwind CSS + shadcn/ui; grafici con Recharts; mappa processo con React Flow
-- **Database e login**: Supabase (Postgres, Auth, RLS)
-- **Pagamenti**: Stripe (modalità test finché non si vende davvero), Checkout + Customer Portal + webhook
-- **Product analytics**: PostHog, solo dal server
-- **Email transazionali**: Resend
-- **Hosting**: Vercel
-- **Test**: Vitest per il motore di calcolo
+- Chiamata solo dal server; la chiave non arriva mai al browser.
+- Output strutturato (tool use / JSON schema), sempre validato con lo stesso schema Zod del modello. Se la validazione fallisce si riprova una volta, poi si mostra l'errore.
+- Il prompt chiede di usare ruoli e non nomi di persone, e di marcare ogni valore non presente nel testo come stimato.
+- Le descrizioni sono dati dei clienti del consulente: vanno nell'informativa privacy e nel DPA (fornitore AI come sub-responsabile). Non si usano per addestrare modelli.
+- Limite di generazioni al mese per piano, per tenere sotto controllo il costo.
+- Modello e fornitore si scelgono nella fase D, dopo una prova su 5–10 descrizioni reali.
+
+---
+
+## 6. Modello dei dati (Supabase / Postgres)
+
+| Tabella | Campi principali | Rispetto alla v1 |
+| --- | --- | --- |
+| organizations | id, nome, settore, numero_dipendenti, created_at; logo dalla fase E | Diventa lo studio |
+| profiles | id, organization_id, nome, ruolo | Invariata |
+| clienti | id, organization_id, nome, settore, numero_dipendenti | Nuova |
+| processi | id, cliente_id, nome, modello (supporto o null), volume_mensile, giorni_lavorativi, ora_inizio, ora_fine, obiettivo_ore, obiettivo_pct, fattore_produttivita, onboarding_completato_il; descrizione_originale dalla fase D | Sostituisce departments |
+| attivita | id, processo_id, nome, tempo_minuti, attesa_esterna_minuti, iniziale (una per processo); valori stimati dall'AI e posizione dalle fasi C-D | Sostituisce ticket_categories e process_steps |
+| collegamenti | id, processo_id, da_attivita_id, a_attivita_id (null = fine), probabilita | Nuova |
+| risorse | id, processo_id, nome o ruolo, quantita, costo_mensile (per persona), ore_settimanali (per persona), attivita_ids | Sostituisce members |
+| strumenti | id, processo_id, nome, costo_mensile, effetti (jsonb: attività, % automazione, % riduzione tempo) | Come tools |
+| scenari, scenario_results | come oggi, con processo_id al posto di department_id | Adattate |
+| reports | come oggi, con cliente_id | Adattata |
+| generazioni_ai | id, processo_id, richiesta, esito, token, created_at | Nuova, per limiti e costi |
+| richieste_demo, crm_contatti, subscriptions | come oggi | Invariate |
+
+Row Level Security su tutte le tabelle: ogni utente vede solo i dati del proprio studio. Una migrazione converte i reparti di supporto esistenti in processi (le categorie diventano rami di un'unica attività di gestione).
+
+---
+
+## 7. Stack tecnico
+
+Invariato rispetto alla v1, con due aggiunte:
+- **Mappa**: React Flow (`@xyflow/react`) con disposizione automatica dei nodi.
+- **AI**: un modello linguistico con output strutturato, chiamato dal server.
 
 Lingua dell'interfaccia: italiano. Valuta: euro.
 
 ---
 
-## 6. Prezzi (ipotesi da validare)
+## 8. Prezzi (ipotesi da validare)
 
 | Piano | Prezzo | Include |
 | --- | --- | --- |
-| Starter | 49 €/mese | 1 dipartimento, fino a 10 persone, 5 scenari salvati |
-| Pro | 149 €/mese | 1 dipartimento, persone illimitate, scenari illimitati, export PDF, link condivisi |
+| Solo | 59 €/mese | 1 consulente, fino a 5 clienti attivi, 30 generazioni AI/mese, report con logo |
+| Studio | 199 €/mese | Fino a 5 consulenti, clienti illimitati, 200 generazioni AI/mese, report con logo |
 | Annuale | 2 mesi gratis | Stesso piano, pagamento anticipato |
 
-Prova gratuita 14 giorni senza carta; la carta si chiede alla fine della prova.
+Prova gratuita 14 giorni senza carta. Da validare con 5–10 colloqui con consulenti.
 
 ---
 
-## 7. Eventi da tracciare (analytics)
+## 9. Eventi da tracciare (analytics)
 
-`signup`, `onboarding_step_completed` (con numero passo), `onboarding_completed`, `demo_data_loaded`, `csv_imported`, `scenario_created`, `scenario_compared`, `report_exported`, `report_shared`, `checkout_started`, `subscription_started`, `subscription_cancelled`.
+Restano quelli della v1 (con `cliente_creato` al posto dell'onboarding del reparto) più: `processo_generato_ai`, `processo_rigenerato_ai`, `valore_stimato_confermato`, `attivita_modificata`, `report_condiviso_cliente`.
 
-**Attivazione** = primo scenario creato e confrontato entro 7 giorni dalla registrazione. È la metrica guida del prodotto.
-
----
-
-## 8. Operations dietro al prodotto
-
-Questa parte è il cuore del progetto per i colloqui: dimostra di saper gestire tutto ciò che sta intorno al software.
-
-### 8.1 Go-to-market e CRM
-- Landing page con prezzi e form → contatto in HubSpot CRM (free).
-- Lead scoring semplice (`lib/scoring.ts`): 20–200 dipendenti +30, team di supporto di almeno 3 persone +20, responsabile/manager/COO/CEO +30, email aziendale +20.
-- Pipeline: Lead → Demo prenotata → Prova attiva → Cliente → Rinnovo.
-
-### 8.2 Automazioni (Make o Zapier)
-1. Nuova registrazione nell'app → crea/aggiorna contatto in HubSpot, fase "Prova attiva". *Fatto nel codice, senza Make o Zapier (fase 6).*
-2. Webhook Stripe `subscription_started` → trattativa vinta in HubSpot + email di benvenuto.
-3. Nessuno scenario creato dopo 3 giorni → email di aiuto + task al customer success.
-4. Fine prova tra 3 giorni senza pagamento → email con offerta.
-5. Pagamento fallito → sequenza di solleciti (dunning) + avviso su Slack.
-6. Calo di utilizzo oltre il 50% in due settimane → segnalazione rischio churn.
-
-### 8.3 Customer success e supporto
-- Help desk semplice (inbox HubSpot gratuita o Crisp), base di conoscenza con 10 articoli.
-- Checklist di onboarding cliente e health score (utilizzo, scenari creati, utenti attivi).
-
-### 8.4 Metriche e reporting
-Dashboard su Looker Studio o in PostHog: MRR, nuovi clienti, churn, conversione prova → pagante, attivazione, CAC (se si fa advertising), NRR.
-
-### 8.5 Finance
-Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runway, break-even, budget vs consuntivo.
-
-### 8.6 Legale e amministrazione (Italia)
-- Privacy policy, cookie policy, termini di servizio e DPA (accordo sul trattamento dati) conformi al GDPR.
-- Per vendere davvero: partita IVA o società, fatturazione elettronica tramite SdI per i clienti italiani, gestione IVA (anche Stripe Tax). Da verificare con un commercialista prima del primo incasso reale.
+**Attivazione** = primo processo generato e primo scenario confrontato entro 7 giorni dalla registrazione.
 
 ---
 
-## 9. Roadmap di sviluppo
+## 10. Operations dietro al prodotto
+
+Come nella v1 (CRM, automazioni, customer success, metriche, finance, legale), con queste differenze:
+- **Lead scoring** riscritto per i consulenti: ruolo consulente/partner/analista +30, studio di 2–20 consulenti +20, email aziendale +20, settore consulenza +30.
+- **Pipeline HubSpot** invariata: Lead → Demo prenotata → Prova attiva → Cliente → Rinnovo.
+- **Form demo**: al posto di dipendenti e team di supporto chiede dimensione dello studio e tipo di processi su cui lavora.
+- **Legale**: DPA obbligatorio, perché il consulente carica dati dei suoi clienti.
+
+---
+
+## 11. Roadmap di sviluppo
 
 | Fase | Contenuto | Risultato |
 | --- | --- | --- |
-| 1 | Setup progetto, Supabase, login, schema dati | Utente si registra e ha la sua organizzazione |
-| 2 | Motore di calcolo + test | Numeri corretti sui casi di prova |
-| 3 | Wizard di onboarding + dati demo | Baseline visibile |
-| 4 | Dashboard baseline + scenari what if | Scenari creati e salvati |
-| 5 | Confronto scenari, report, export | Output da mostrare al cliente |
-| 6 | Landing, HubSpot CRM, analytics | Contatti raccolti e uso misurabile |
-| 7 | Stripe, prova 14 giorni, automazioni, dashboard metriche | Prodotto vendibile in modalità test, operations complete |
-| 8 | Mappa processo, import CSV, rifiniture | Versione da presentare |
+| A | Unione dei branch fase-4/5/6 in main; nuovo modello dati (studi, clienti, processi, attività, collegamenti) e migrazione del supporto | Il supporto esistente funziona come processo |
+| B | Motore generalizzato alla rete di attività + test, regressione sul caso v1 | Numeri corretti su processi con diramazioni e ritorni |
+| C | Mappa del processo con React Flow, pannello di modifica, controlli di coerenza | Processo visibile e correggibile |
+| D | Creazione del processo da descrizione con AI, valori stimati, ripresa della descrizione | Dall'intervista alla mappa |
+| E | Clienti, baseline, scenari, confronto e report adattati ai processi | Output da consegnare al cliente |
+| F | Landing, form demo, scoring e CRM riposizionati sui consulenti | Contatti dal nuovo target |
+| G | Stripe, prova 14 giorni, limiti dei piani, automazioni, dashboard metriche (ex fase 7) | Prodotto vendibile in modalità test |
+| H | Esempi pronti (ordini, fatture, onboarding), rifiniture, poi import CSV | Versione da presentare |
 
 ---
 
-## 10. Come lavorare con Claude in Cursor
+## 12. Domande aperte
+- Nome definitivo e dominio.
+- Fornitore e modello AI, e costo medio per generazione (da misurare nella fase D).
+- Basta il pannello laterale per correggere la mappa, o serve presto il disegno libero?
+- Obiettivo di servizio come tempo medio o come percentuale entro una soglia (più utile, ma non calcolabile in modo esatto sulla rete)?
+- Il cliente finale deve poter accedere all'app, o bastano i report condivisi?
+- Prezzi: validarli con 5–10 consulenti.
+
+---
+
+## 13. Come lavorare con Claude in Cursor
 
 - Tieni questo file nella root come `PRD.md`.
 - Un prompt per fase, per esempio: "Leggi PRD.md. Implementa la fase 2: il motore di calcolo in `lib/engine/` con i test descritti nella sezione 3. Non toccare altro."
 - Dopo ogni fase: prova l'app, fai un commit, annota qui sotto decisioni e modifiche.
 
 ### Registro decisioni
+
+#### v2
+
+- **2026-12-20 – PRD v2.** Target consulenti e analisti; processi generici fatti di attività, diramazioni, risorse e strumenti; il processo nasce da una descrizione testuale con AI. Il supporto clienti diventa un modello pronto. Stripe, automazioni e metriche (ex fase 7) passano alla fase G.
+- **2026-12-20 – Conversione con gli stessi id.** Il reparto diventa un processo con lo stesso id, ogni categoria un'attività, ogni persona una risorsa, ogni tool uno strumento. Competenze, effetti degli strumenti e modifiche degli scenari salvati restano validi senza riscriverli.
+- **2026-12-20 – Il supporto come processo.** Attività iniziale "Smistamento" (0 minuti) che si dirama verso un'attività per categoria, con probabilità = volume della categoria ÷ volume totale; ogni categoria chiude il processo. Le probabilità sono `numeric` senza scala fissa, così i volumi si ricostruiscono esatti arrotondando. Con volume totale zero le probabilità sono uguali.
+- **2026-12-20 – Un cliente per studio fino alla fase E.** `create_organization` crea anche il primo cliente con gli stessi dati dello studio. Wizard, scenari e report lavorano sul processo di supporto del primo cliente (`modello = 'supporto'`, uno per cliente), che nasce con l'obiettivo della v1: 80% entro 4 ore.
+- **2026-12-20 – Formati JSON invariati fino alla fase B.** `strumenti.effetti` e `scenarios.modifiche` usano ancora `categoriaId` (ora = id dell'attività). La fase B li rinomina insieme al motore, con una migrazione dei dati salvati.
+- **2026-12-20 – Colonne rimandate.** Descrizione originale, valori stimati dall'AI e posizione sulla mappa arrivano con le fasi C e D; il logo dello studio con la fase E. `organizations.settore` e `numero_dipendenti` restano finché il CRM non viene riposizionato (fase F).
+- **2026-12-20 – Risorse con quantità.** Nel motore una risorsa con quantità N vale come N persone uguali: costo e ore moltiplicati per N.
+- **2026-12-20 – Report del cliente.** `reports.cliente_id` ha una chiave esterna su (cliente_id, organization_id): non si può salvare un report sul cliente di un altro studio.
+- **2026-12-20 – Collegamenti chiusi nel processo.** Le chiavi esterne includono `processo_id`, quindi un collegamento non può puntare ad attività di un altro processo. Una sola attività iniziale per processo; collegamenti duplicati vietati (anche verso la fine).
+
+#### v1 (solo customer support)
+
 - **2026-12-14 – Erlang C con agenti decimali.** Gli agenti equivalenti non si arrotondano. Per difetto, il caso di riferimento con una persona in meno (utilizzo 77%) risultava "SLA non raggiungibile" e i part-time potevano non avere effetto. Nel caso di riferimento (5 persone, 2.000 ticket, AHT 12 minuti) gli agenti sono 3,33, la probabilità di attesa circa 35% e l'attesa media circa 3,3 minuti.
 - **2026-12-14 – Competenze nel passo 2 del wizard.** Si scelgono per categoria ("Chi la gestisce?"), perché nel passo 1 le categorie non esistono ancora.
 - **2026-12-14 – Stato dell'onboarding.** `departments.onboarding_completato_il` registra quando il wizard è concluso; ogni organizzazione ha un solo reparto per tipo.
@@ -211,8 +249,3 @@ Modello Excel a 12–24 mesi: MRR, costi (hosting, tool, marketing), burn, runwa
 - **2026-12-14 – PostHog solo dal server.** Nessuno script né cookie nel browser. Si inviano id utente ed email, mai nomi, aziende o dati del team. Con i dati di esempio partono sia `demo_data_loaded` sia `onboarding_completed` (`dati_demo: true`).
 
 ---
-
-## 11. Domande aperte
-- Nome definitivo del prodotto e dominio.
-- Prezzi: validarli con 5–10 colloqui con responsabili di supporto.
-- Fonte dati reale per i primi clienti: CSV basta o serve un'integrazione con un help desk già nell'MVP?

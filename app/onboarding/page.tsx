@@ -3,9 +3,9 @@ import { redirect } from "next/navigation";
 
 import { AppHeader } from "@/components/app-header";
 import { requireProfile } from "@/lib/auth";
-import { caricaReparto } from "@/lib/onboarding/dati";
+import { caricaProcessoSupporto } from "@/lib/onboarding/dati";
 import type { ValoriWizard } from "@/lib/onboarding/schema";
-import { primoPassoDaCompilare, repartoToValori } from "@/lib/reparto";
+import { primoPassoDaCompilare, processoToValori } from "@/lib/processo-supporto";
 
 import { Wizard } from "./wizard";
 
@@ -26,10 +26,10 @@ const VALORI_VUOTI: ValoriWizard = {
 
 export default async function OnboardingPage() {
   const { email, profile } = await requireProfile();
-  const reparto = await caricaReparto();
-  if (reparto?.onboarding_completato_il) redirect("/dashboard");
+  const processo = await caricaProcessoSupporto();
+  if (processo?.onboarding_completato_il) redirect("/dashboard");
 
-  const valori = reparto ? repartoToValori(reparto) : VALORI_VUOTI;
+  const valori = processo ? processoToValori(processo) : VALORI_VUOTI;
 
   return (
     <>

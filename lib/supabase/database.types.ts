@@ -5,7 +5,79 @@ export type Database = {
   
   "public": {
           Tables: {
-            "crm_contatti": {
+            "attivita": {
+                  Row: {
+                    "attesa_esterna_minuti": number,"id": string,"iniziale": boolean,"nome": string,"processo_id": string,"tempo_minuti": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attesa_esterna_minuti"?: number,"id"?: string,"iniziale"?: boolean,"nome": string,"processo_id": string,"tempo_minuti"?: number
+                  }
+                  Update: {
+                    "attesa_esterna_minuti"?: number,"id"?: string,"iniziale"?: boolean,"nome"?: string,"processo_id"?: string,"tempo_minuti"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "attivita_processo_id_fkey"
+      columns: ["processo_id"]
+isOneToOne: false
+      referencedRelation: "processi"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"clienti": {
+                  Row: {
+                    "created_at": string,"id": string,"nome": string,"numero_dipendenti": number | null,"organization_id": string,"settore": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"nome": string,"numero_dipendenti"?: number | null,"organization_id"?: string,"settore"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"nome"?: string,"numero_dipendenti"?: number | null,"organization_id"?: string,"settore"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "clienti_organization_id_fkey"
+      columns: ["organization_id"]
+isOneToOne: false
+      referencedRelation: "organizations"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"collegamenti": {
+                  Row: {
+                    "a_attivita_id": string | null,"da_attivita_id": string,"id": string,"probabilita": number,"processo_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "a_attivita_id"?: string | null,"da_attivita_id": string,"id"?: string,"probabilita": number,"processo_id": string
+                  }
+                  Update: {
+                    "a_attivita_id"?: string | null,"da_attivita_id"?: string,"id"?: string,"probabilita"?: number,"processo_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "collegamenti_a_attivita_id_processo_id_fkey"
+      columns: ["a_attivita_id","processo_id"]
+isOneToOne: false
+      referencedRelation: "attivita"
+      referencedColumns: ["id","processo_id"]
+    },{
+      foreignKeyName: "collegamenti_da_attivita_id_processo_id_fkey"
+      columns: ["da_attivita_id","processo_id"]
+isOneToOne: false
+      referencedRelation: "attivita"
+      referencedColumns: ["id","processo_id"]
+    },{
+      foreignKeyName: "collegamenti_processo_id_fkey"
+      columns: ["processo_id"]
+isOneToOne: false
+      referencedRelation: "processi"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crm_contatti": {
                   Row: {
                     "hubspot_deal_id": string | null,"in_corso_dal": string | null,"richiesto_il": string,"sincronizzato_il": string | null,"ultimo_accesso": string,"ultimo_errore": string | null,"user_id": string
                   }
@@ -18,46 +90,6 @@ export type Database = {
                   }
                   Relationships: [
                     
-                  ]
-                },"departments": {
-                  Row: {
-                    "created_at": string,"giorni_copertura": (number)[],"id": string,"onboarding_completato_il": string | null,"ora_fine": string,"ora_inizio": string,"organization_id": string,"sla_target_hours": number,"sla_target_pct": number,"tipo": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "created_at"?: string,"giorni_copertura"?: (number)[],"id"?: string,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"organization_id": string,"sla_target_hours"?: number,"sla_target_pct"?: number,"tipo"?: string
-                  }
-                  Update: {
-                    "created_at"?: string,"giorni_copertura"?: (number)[],"id"?: string,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"organization_id"?: string,"sla_target_hours"?: number,"sla_target_pct"?: number,"tipo"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "departments_organization_id_fkey"
-      columns: ["organization_id"]
-isOneToOne: false
-      referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"members": {
-                  Row: {
-                    "competenze": (string)[],"costo_mensile": number,"department_id": string,"id": string,"nome": string,"ore_settimanali": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "competenze"?: (string)[],"costo_mensile": number,"department_id": string,"id"?: string,"nome": string,"ore_settimanali": number
-                  }
-                  Update: {
-                    "competenze"?: (string)[],"costo_mensile"?: number,"department_id"?: string,"id"?: string,"nome"?: string,"ore_settimanali"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "members_department_id_fkey"
-      columns: ["department_id"]
-isOneToOne: false
-      referencedRelation: "departments"
-      referencedColumns: ["id"]
-    }
                   ]
                 },"organizations": {
                   Row: {
@@ -73,23 +105,23 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
-                },"process_steps": {
+                },"processi": {
                   Row: {
-                    "department_id": string,"id": string,"nome": string,"ordine": number,"responsabile": string | null,"tempo_minuti": number
+                    "cliente_id": string,"created_at": string,"fattore_produttivita": number | null,"giorni_lavorativi": (number)[],"id": string,"modello": string | null,"nome": string,"obiettivo_ore": number | null,"obiettivo_pct": number | null,"onboarding_completato_il": string | null,"ora_fine": string,"ora_inizio": string,"volume_mensile": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "department_id": string,"id"?: string,"nome": string,"ordine": number,"responsabile"?: string | null,"tempo_minuti"?: number
+                    "cliente_id": string,"created_at"?: string,"fattore_produttivita"?: number | null,"giorni_lavorativi"?: (number)[],"id"?: string,"modello"?: string | null,"nome": string,"obiettivo_ore"?: number | null,"obiettivo_pct"?: number | null,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"volume_mensile"?: number
                   }
                   Update: {
-                    "department_id"?: string,"id"?: string,"nome"?: string,"ordine"?: number,"responsabile"?: string | null,"tempo_minuti"?: number
+                    "cliente_id"?: string,"created_at"?: string,"fattore_produttivita"?: number | null,"giorni_lavorativi"?: (number)[],"id"?: string,"modello"?: string | null,"nome"?: string,"obiettivo_ore"?: number | null,"obiettivo_pct"?: number | null,"onboarding_completato_il"?: string | null,"ora_fine"?: string,"ora_inizio"?: string,"volume_mensile"?: number
                   }
                   Relationships: [
                     {
-      foreignKeyName: "process_steps_department_id_fkey"
-      columns: ["department_id"]
+      foreignKeyName: "processi_cliente_id_fkey"
+      columns: ["cliente_id"]
 isOneToOne: false
-      referencedRelation: "departments"
+      referencedRelation: "clienti"
       referencedColumns: ["id"]
     }
                   ]
@@ -115,17 +147,23 @@ isOneToOne: false
                   ]
                 },"reports": {
                   Row: {
-                    "contenuto": NonNullable<Json>,"created_at": string,"id": string,"organization_id": string,"share_token": string | null,"titolo": string
+                    "cliente_id": string,"contenuto": NonNullable<Json>,"created_at": string,"id": string,"organization_id": string,"share_token": string | null,"titolo": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "contenuto": NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo": string
+                    "cliente_id": string,"contenuto": NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo": string
                   }
                   Update: {
-                    "contenuto"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo"?: string
+                    "cliente_id"?: string,"contenuto"?: NonNullable<Json>,"created_at"?: string,"id"?: string,"organization_id"?: string,"share_token"?: string | null,"titolo"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "reports_cliente_fkey"
+      columns: ["cliente_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "clienti"
+      referencedColumns: ["id","organization_id"]
+    },{
       foreignKeyName: "reports_organization_id_fkey"
       columns: ["organization_id"]
 isOneToOne: false
@@ -146,6 +184,26 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"risorse": {
+                  Row: {
+                    "attivita_ids": (string)[],"costo_mensile": number,"id": string,"nome": string,"ore_settimanali": number,"processo_id": string,"quantita": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attivita_ids"?: (string)[],"costo_mensile": number,"id"?: string,"nome": string,"ore_settimanali": number,"processo_id": string,"quantita"?: number
+                  }
+                  Update: {
+                    "attivita_ids"?: (string)[],"costo_mensile"?: number,"id"?: string,"nome"?: string,"ore_settimanali"?: number,"processo_id"?: string,"quantita"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "risorse_processo_id_fkey"
+      columns: ["processo_id"]
+isOneToOne: false
+      referencedRelation: "processi"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"scenario_results": {
                   Row: {
@@ -169,14 +227,14 @@ isOneToOne: false
                   ]
                 },"scenarios": {
                   Row: {
-                    "created_at": string,"created_by": string | null,"department_id": string,"id": string,"modifiche": NonNullable<Json>,"nome": string
+                    "created_at": string,"created_by": string | null,"id": string,"modifiche": NonNullable<Json>,"nome": string,"processo_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id": string,"id"?: string,"modifiche"?: NonNullable<Json>,"nome": string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"modifiche"?: NonNullable<Json>,"nome": string,"processo_id": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string | null,"department_id"?: string,"id"?: string,"modifiche"?: NonNullable<Json>,"nome"?: string
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"modifiche"?: NonNullable<Json>,"nome"?: string,"processo_id"?: string
                   }
                   Relationships: [
                     {
@@ -186,10 +244,30 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "scenarios_department_id_fkey"
-      columns: ["department_id"]
+      foreignKeyName: "scenarios_processo_id_fkey"
+      columns: ["processo_id"]
 isOneToOne: false
-      referencedRelation: "departments"
+      referencedRelation: "processi"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"strumenti": {
+                  Row: {
+                    "costo_mensile": number,"effetti": NonNullable<Json>,"id": string,"nome": string,"processo_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "costo_mensile"?: number,"effetti"?: NonNullable<Json>,"id"?: string,"nome": string,"processo_id": string
+                  }
+                  Update: {
+                    "costo_mensile"?: number,"effetti"?: NonNullable<Json>,"id"?: string,"nome"?: string,"processo_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "strumenti_processo_id_fkey"
+      columns: ["processo_id"]
+isOneToOne: false
+      referencedRelation: "processi"
       referencedColumns: ["id"]
     }
                   ]
@@ -210,46 +288,6 @@ isOneToOne: false
       columns: ["organization_id"]
 isOneToOne: true
       referencedRelation: "organizations"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"ticket_categories": {
-                  Row: {
-                    "aht_minuti": number,"department_id": string,"id": string,"nome": string,"volume_mensile": number
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "aht_minuti": number,"department_id": string,"id"?: string,"nome": string,"volume_mensile": number
-                  }
-                  Update: {
-                    "aht_minuti"?: number,"department_id"?: string,"id"?: string,"nome"?: string,"volume_mensile"?: number
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "ticket_categories_department_id_fkey"
-      columns: ["department_id"]
-isOneToOne: false
-      referencedRelation: "departments"
-      referencedColumns: ["id"]
-    }
-                  ]
-                },"tools": {
-                  Row: {
-                    "costo_mensile": number,"department_id": string,"effetti": NonNullable<Json>,"id": string,"nome": string
-                  }
-                  ComputedFields: never
-                  Insert: {
-                    "costo_mensile"?: number,"department_id": string,"effetti"?: NonNullable<Json>,"id"?: string,"nome": string
-                  }
-                  Update: {
-                    "costo_mensile"?: number,"department_id"?: string,"effetti"?: NonNullable<Json>,"id"?: string,"nome"?: string
-                  }
-                  Relationships: [
-                    {
-      foreignKeyName: "tools_department_id_fkey"
-      columns: ["department_id"]
-isOneToOne: false
-      referencedRelation: "departments"
       referencedColumns: ["id"]
     }
                   ]

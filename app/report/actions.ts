@@ -36,7 +36,7 @@ export async function creaReport(
   titolo: string,
   idScenari: string[],
 ): Promise<Esito<string>> {
-  const { team, profile } = await requireTeam();
+  const { team, profile, clienteId } = await requireTeam();
   const parsed = z
     .object({ titolo: titoloSchema, ids: idScenariSchema })
     .safeParse({ titolo, ids: idScenari });
@@ -59,7 +59,7 @@ export async function creaReport(
       azienda: profile.organization.nome,
       sla: team.sla,
       confronto: compareScenarios(team, scelti),
-    });
+    }, clienteId);
     return { ok: true, dati: id };
   });
 }

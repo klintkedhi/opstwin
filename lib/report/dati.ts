@@ -65,11 +65,12 @@ export async function caricaReportCondiviso(token: string): Promise<Report | nul
 export async function scriviReport(
   titolo: string,
   contenuto: ContenutoReport,
+  clienteId: string,
 ): Promise<string> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("reports")
-    .insert({ titolo, contenuto })
+    .insert({ titolo, contenuto, cliente_id: clienteId })
     .select("id")
     .single();
   if (error) throw error;

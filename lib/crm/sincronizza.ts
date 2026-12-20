@@ -155,7 +155,7 @@ async function caricaUtente(db: AdminClient, userId: string) {
         .from("profiles")
         .select(
           `nome, organization:organizations(nome, settore, numero_dipendenti,
-             departments(onboarding_completato_il, members(nome), scenarios(count)))`,
+             clienti(processi(onboarding_completato_il, risorse(nome), scenarios(count))))`,
         )
         .eq("id", userId)
         .maybeSingle(),
@@ -183,8 +183,8 @@ async function inviaUtente(
   if (error) throw error;
 
   const organizzazione = profilo?.organization;
-  const reparto = organizzazione?.departments[0];
-  const persone = reparto?.members.map(({ nome }) => nome) ?? [];
+  const processo = organizzazione?.clienti[0]?.processi[0];
+  const persone = processo?.risorse.map(({ nome }) => nome) ?? [];
   const numeroDipendenti =
     organizzazione?.numero_dipendenti ?? demo?.numero_dipendenti;
 
@@ -211,8 +211,8 @@ async function inviaUtente(
       ruolo: demo?.ruolo,
     }),
     uso: {
-      onboardingCompletato: Boolean(reparto?.onboarding_completato_il),
-      scenariCreati: reparto?.scenarios[0]?.count ?? 0,
+      onboardingCompletato: Boolean(processo?.onboarding_completato_il),
+      scenariCreati: processo?.scenarios[0]?.count ?? 0,
       ultimoAccesso: stato.ultimo_accesso,
     },
   });
