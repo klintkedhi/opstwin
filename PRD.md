@@ -101,12 +101,12 @@ Resta in `lib/engine/` come funzioni pure, con test. Si riusano capacità, distr
 - **Carico per attività (ore/mese)** = volume × tempo per unità ÷ 60, al netto delle riduzioni di tempo. Più effetti si compongono come oggi.
 - **Capacità per risorsa** = ore settimanali × 4,33 × fattore di produttività (default 0,75).
 - **Distribuzione.** Le ore di ogni attività si dividono tra chi può svolgerla, in proporzione alla capacità (come `distributeWorkload` oggi, con le attività al posto delle categorie). Attività con ore ma senza nessuno: "scoperta".
-- **Attesa per attività.** Ogni attività è una coda M/M/c: arrivi orari = volume ÷ ore di calendario; agenti = capacità dedicata a quell'attività ÷ ore di calendario, senza arrotondare; servizio = tempo per unità. Utilizzo ≥ 100% → "non sostenibile" invece di un numero.
-- **Tempo di attraversamento** = Σ visite × (attesa + tempo di lavoro + attesa esterna) su tutte le attività. È un'approssimazione a rete di code indipendenti (Jackson): va dichiarata nel prodotto e nei report.
-- **Collo di bottiglia** = l'attività il cui gruppo di risorse ha l'utilizzo più alto; in caso di parità, quella con più ore. Le attività scoperte vengono prima.
-- **Volume massimo sostenibile** = volume in ingresso ÷ utilizzo del collo di bottiglia.
-- **Costo per attività** = costo delle persone ripartito sulle ore lavorate per attività + costo degli strumenti che agiscono su di essa. **Costo per unità** = costo totale ÷ volume in ingresso.
-- **Obiettivo rispettato** = tempo di attraversamento entro l'obiettivo (se c'è), nessuna attività scoperta, nessuna attività oltre il 100%.
+- **Gruppi di lavoro e attese.** Due attività stanno nello stesso gruppo se almeno una persona le sa svolgere entrambe, anche passando per altre attività. Ogni gruppo è una coda M/M/c: arrivi orari = passaggi gestiti dalle persone ÷ ore di calendario; agenti = capacità del gruppo ÷ ore di calendario, senza arrotondare; servizio = ore del gruppo ÷ passaggi. Utilizzo ≥ 100% → "non sostenibile" invece di un numero. Un passaggio automatico non attende.
+- **Tempo di attraversamento** = Σ visite × (quota gestita dalle persone × (attesa + tempo di lavoro) + attesa esterna) su tutte le attività, in minuti lavorativi. È un'approssimazione a rete di code indipendenti (Jackson): va dichiarata nel prodotto e nei report.
+- **Collo di bottiglia** = prima l'attività scoperta con più ore; altrimenti il gruppo di lavoro con l'utilizzo più alto (a parità, quello con più ore), indicato con la sua attività con più ore.
+- **Volume massimo sostenibile** = volume in ingresso ÷ utilizzo del gruppo più carico; zero se c'è un'attività scoperta.
+- **Costo per attività** = costo delle persone ripartito sulle ore lavorate per attività + costo degli strumenti diviso in parti uguali tra le attività su cui agiscono. Il tempo pagato e non usato e gli strumenti senza effetti restano "non attribuiti": attività + non attribuito = costo totale. **Costo per unità** = costo totale ÷ volume in ingresso.
+- **Obiettivo rispettato** = nessuna attività scoperta, nessun gruppo al 100% o oltre e, se c'è un obiettivo, quota presa in carico entro le ore indicate almeno pari alla percentuale in ogni gruppo (vale il gruppo peggiore). Con un solo gruppo coincide con lo SLA della v1.
 - **Scenario migliore** = come oggi: tra quelli che rispettano l'obiettivo, il costo mensile più basso; a parità, l'utilizzo del collo di bottiglia più basso.
 - **Test di regressione.** Un processo con una sola attività e le categorie come rami deve riprodurre i numeri del caso di riferimento v1 (5 persone, 2.000 ticket, AHT 12 minuti: 3,33 agenti, attesa circa 3,3 minuti).
 
@@ -189,10 +189,10 @@ Come nella v1 (CRM, automazioni, customer success, metriche, finance, legale), c
 | Fase | Contenuto | Risultato |
 | --- | --- | --- |
 | A | Unione dei branch fase-4/5/6 in main; nuovo modello dati (studi, clienti, processi, attività, collegamenti) e migrazione del supporto | Il supporto esistente funziona come processo |
-| B | Motore generalizzato alla rete di attività + test, regressione sul caso v1 | Numeri corretti su processi con diramazioni e ritorni |
+| B | Motore generalizzato alla rete di attività + test, regressione sul caso v1. Convive con il motore v1, che l'app usa ancora | Numeri corretti su processi con diramazioni e ritorni |
 | C | Mappa del processo con React Flow, pannello di modifica, controlli di coerenza | Processo visibile e correggibile |
 | D | Creazione del processo da descrizione con AI, valori stimati, ripresa della descrizione | Dall'intervista alla mappa |
-| E | Clienti, baseline, scenari, confronto e report adattati ai processi | Output da consegnare al cliente |
+| E | Clienti, baseline, scenari, confronto e report adattati ai processi; l'app passa al nuovo motore, migrazione di strumenti e scenari salvati al nuovo formato, rimozione del motore v1 | Output da consegnare al cliente |
 | F | Landing, form demo, scoring e CRM riposizionati sui consulenti | Contatti dal nuovo target |
 | G | Stripe, prova 14 giorni, limiti dei piani, automazioni, dashboard metriche (ex fase 7) | Prodotto vendibile in modalità test |
 | H | Esempi pronti (ordini, fatture, onboarding), rifiniture, poi import CSV | Versione da presentare |
@@ -223,11 +223,16 @@ Come nella v1 (CRM, automazioni, customer success, metriche, finance, legale), c
 - **2026-12-20 – Conversione con gli stessi id.** Il reparto diventa un processo con lo stesso id, ogni categoria un'attività, ogni persona una risorsa, ogni tool uno strumento. Competenze, effetti degli strumenti e modifiche degli scenari salvati restano validi senza riscriverli.
 - **2026-12-20 – Il supporto come processo.** Attività iniziale "Smistamento" (0 minuti) che si dirama verso un'attività per categoria, con probabilità = volume della categoria ÷ volume totale; ogni categoria chiude il processo. Le probabilità sono `numeric` senza scala fissa, così i volumi si ricostruiscono esatti arrotondando. Con volume totale zero le probabilità sono uguali.
 - **2026-12-20 – Un cliente per studio fino alla fase E.** `create_organization` crea anche il primo cliente con gli stessi dati dello studio. Wizard, scenari e report lavorano sul processo di supporto del primo cliente (`modello = 'supporto'`, uno per cliente), che nasce con l'obiettivo della v1: 80% entro 4 ore.
-- **2026-12-20 – Formati JSON invariati fino alla fase B.** `strumenti.effetti` e `scenarios.modifiche` usano ancora `categoriaId` (ora = id dell'attività). La fase B li rinomina insieme al motore, con una migrazione dei dati salvati.
+- **2026-12-20 – Formati JSON invariati fino alla fase E.** `strumenti.effetti` e `scenarios.modifiche` usano ancora `categoriaId` (ora = id dell'attività). Si rinominano nella fase E, quando le schermate passano ai processi, insieme a una migrazione dei dati salvati: così il formato degli scenari cambia una volta sola. *(Corretto il 2026-12-20: prima era previsto nella fase B.)*
 - **2026-12-20 – Colonne rimandate.** Descrizione originale, valori stimati dall'AI e posizione sulla mappa arrivano con le fasi C e D; il logo dello studio con la fase E. `organizations.settore` e `numero_dipendenti` restano finché il CRM non viene riposizionato (fase F).
 - **2026-12-20 – Risorse con quantità.** Nel motore una risorsa con quantità N vale come N persone uguali: costo e ore moltiplicati per N.
 - **2026-12-20 – Report del cliente.** `reports.cliente_id` ha una chiave esterna su (cliente_id, organization_id): non si può salvare un report sul cliente di un altro studio.
 - **2026-12-20 – Collegamenti chiusi nel processo.** Le chiavi esterne includono `processo_id`, quindi un collegamento non può puntare ad attività di un altro processo. Una sola attività iniziale per processo; collegamenti duplicati vietati (anche verso la fine).
+- **2026-12-20 – Fase B: due motori affiancati.** Il motore dei processi (`lib/engine/processo/`) nasce accanto a quello del supporto, che l'app continua a usare fino alla fase E. `processoDaTeam` converte il modello v1; i test confrontano i due motori su otto varianti del supporto.
+- **2026-12-20 – Gruppi di lavoro al posto della coda unica.** La v1 calcola una sola coda per tutto il team, anche quando le competenze dividono le persone in gruppi separati. Il nuovo motore fa una coda per gruppo: con competenze che si sovrappongono i numeri coincidono con la v1, con gruppi separati sono più realistici. Una persona che non sa svolgere nessuna attività non conta negli agenti.
+- **2026-12-20 – Struttura del processo.** Un'attività senza collegamenti in uscita chiude il processo. Le probabilità in uscita devono sommare a 1 (tolleranza 10⁻⁶). Le attività irraggiungibili non bloccano il calcolo (zero visite, avviso); le attività raggiungibili da cui non si arriva alla fine sì.
+- **2026-12-20 – Saturazione.** Un gruppo con utilizzo da 1 − 10⁻⁹ in su è saturo: con i decimali un carico pari alla capacità può risultare 0,9999999999999999 e dare attese enormi ma finite. Il motore v1 ha lo stesso caso limite e lo tiene fino alla sua rimozione.
+- **2026-12-20 – Modifiche degli scenari.** La crescita dei volumi vale sul volume in ingresso (il mix si cambia con le probabilità). Eliminando un'attività i collegamenti entranti passano alle seguenti, moltiplicando le probabilità; un suo ritorno su sé stessa sparisce e le altre uscite si riproporzionano. L'attività iniziale si elimina solo se porta sempre alla stessa attività, che diventa iniziale.
 
 #### v1 (solo customer support)
 

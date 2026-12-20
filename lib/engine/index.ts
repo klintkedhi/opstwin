@@ -5,6 +5,7 @@ export * from "./costs";
 export * from "./distribution";
 export * from "./erlang";
 export * from "./evaluate";
+export * from "./processo";
 export * from "./scenario";
 export * from "./summary";
 export * from "./types";
