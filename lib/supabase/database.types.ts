@@ -297,7 +297,10 @@ isOneToOne: true
             [_ in never]: never
           }
           Functions: {
-            "create_organization":
+            "crea_processo":
+{ Args: { "nome": string,"volume_mensile"?: number }; Returns: string
+                           },
+"create_organization":
 { Args: { "nome_organizzazione": string,"nome_utente": string,"numero_dipendenti"?: number,"settore"?: string }; Returns: string
                            },
 "leggi_report":
@@ -307,6 +310,9 @@ isOneToOne: true
                            },
 "salva_onboarding":
 { Args: { "categorie"?: Json,"completa"?: boolean,"copertura"?: Json,"persone"?: Json,"strumenti"?: Json }; Returns: boolean
+                           },
+"salva_processo":
+{ Args: { "dati": Json,"processo_id": string }; Returns: undefined
                            },
 "salva_scenario":
 { Args: { "indicatori": Json,"modifiche": Json,"nome": string,"scenario_id"?: string }; Returns: string
